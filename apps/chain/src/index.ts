@@ -3,6 +3,7 @@ import { checkAdmin } from './adminSession'
 import { anchorRow, isProofConfigured, retryPendingAnchors } from './proofAnchor'
 import { auditAdminRequest } from '@clex/admin-audit'
 import { isFinalStatus, statusesBelow, VALID_ROUTES, VALID_STATUSES, type Env, type TransferFile } from './types'
+import { securityTxtResponse } from './securityTxt'
 
 // ── Singleton ledger DO name ──────────────────────────────────────────────────
 const LEDGER_NAME = 'global'
@@ -574,7 +575,10 @@ export default {
 
     let response: Response
     try {
-      response = await route(request, env, url, cors, ctx)
+      response = url.pathname === '/.well-known/security.txt' &&
+        (request.method === 'GET' || request.method === 'HEAD')
+        ? securityTxtResponse(request)
+        : await route(request, env, url, cors, ctx)
     } catch (err) {
       console.error('clex-chain unhandled error', err)
       response = json({ error: 'internal_error' }, { status: 500, headers: cors })

@@ -6,6 +6,7 @@ import { auditAdminRequest } from '@clex/admin-audit'
 import { readFilename, tooLarge } from './requestLimits'
 import { mintAnonymousKey } from './anonKeys'
 import { handleAccountKey, handleSyncPull, handleSyncPush } from './accountSync'
+import { securityTxtResponse } from './securityTxt'
 import {
   handleApiKeyCreate,
   handleApiKeyList,
@@ -851,6 +852,10 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
 
     const path = url.pathname
+
+    if (path === '/.well-known/security.txt' && (method === 'GET' || method === 'HEAD')) {
+      return securityTxtResponse(request)
+    }
 
     // ─── Account sync (signed in) ─────────────────────────────────────────
     if (path === '/vault/api/account/key') {

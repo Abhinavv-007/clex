@@ -1,6 +1,7 @@
 export { Room } from './room'
 export { YjsSignalRoom } from './yjsRoom'
 import type { Env } from './types'
+import { securityTxtResponse } from './securityTxt'
 
 const ROOM_CODE_RE = /^\/room\/([A-Z0-9]{6})$/i
 
@@ -81,6 +82,13 @@ export default {
         status: 204,
         headers: corsHeaders(origin, env.ALLOWED_ORIGIN),
       })
+    }
+
+    if (
+      url.pathname === '/.well-known/security.txt' &&
+      (request.method === 'GET' || request.method === 'HEAD')
+    ) {
+      return securityTxtResponse(request)
     }
 
     // Health check — consumed by lnch.in's LaunchOps health probe.

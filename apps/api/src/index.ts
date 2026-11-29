@@ -14,6 +14,7 @@ import {
 } from './adminPanel'
 import { appendCors, type Env } from './env'
 import { auditAdminRequest } from '@clex/admin-audit'
+import { securityTxtResponse } from './securityTxt'
 
 // Durable Object classes are exported from the entry module; nothing else may
 // be (a non-handler export stops the Workers runtime from starting).
@@ -57,6 +58,13 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
     const headers = new Headers()
     appendCors(headers, request, env)
     return new Response(null, { status: 204, headers })
+  }
+
+  if (
+    pathname === '/.well-known/security.txt' &&
+    (method === 'GET' || method === 'HEAD')
+  ) {
+    return securityTxtResponse(request)
   }
 
   // ─── Operator dashboard ───────────────────────────────────────────────
