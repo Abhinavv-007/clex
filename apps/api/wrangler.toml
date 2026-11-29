@@ -4,6 +4,9 @@ compatibility_date = "2024-05-29"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
+# Audit delivery: configure AUDIT_API_BASE, AUDIT_LOG_ID and AUDIT_API_KEY
+# with `wrangler secret put`; do not place their values in vars.
+
 # No cron: this worker has no scheduled() handler, so the hourly trigger it
 # used to declare only produced an error every hour. An explicit empty list
 # (rather than omitting the table) makes wrangler remove the deployed one.

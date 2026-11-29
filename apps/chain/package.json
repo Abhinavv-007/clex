@@ -1,6 +1,10 @@
 {
   "name": "@clex/chain",
   "private": true,
+  "dependencies": {
+    "@clex/admin-audit": "workspace:*",
+    "@driped/proof": "workspace:*"
+  },
   "scripts": {
     "dev": "wrangler dev src/index.ts --ip 0.0.0.0 --port 8789 --inspector-port 9239",
     "build": "wrangler deploy --dry-run --outdir dist",

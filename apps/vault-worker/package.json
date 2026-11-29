@@ -9,7 +9,9 @@
     "deploy": "wrangler deploy --env production",
     "db:migrate": "wrangler d1 execute clex-vault --file=./schema.sql"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@clex/admin-audit": "workspace:*"
+  },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20240524.0",
     "typescript": "^5.4.5",

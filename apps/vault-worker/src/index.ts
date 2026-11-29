@@ -2,6 +2,7 @@ import { requireOwner } from './auth'
 import { putObject, getObject, isConfigured, backendName } from './storage'
 import { deleteStored, dropAttachmentRows, runPendingDeletions } from './cleanup'
 import { handleAdmin } from './admin'
+import { auditAdminRequest } from '@clex/admin-audit'
 import { readFilename, tooLarge } from './requestLimits'
 import { mintAnonymousKey } from './anonKeys'
 import { handleAccountKey, handleSyncPull, handleSyncPush } from './accountSync'
@@ -78,6 +79,10 @@ export interface Env {
    */
   CLEX_ADMIN_SECRET?: string
   ADMIN_SECRET?: string
+  /** Secrets used for asynchronous Driped Audit delivery. */
+  AUDIT_API_BASE?: string
+  AUDIT_LOG_ID?: string
+  AUDIT_API_KEY?: string
   /**
    * Keys the HMAC that turns a (device fingerprint, IP) pair into an
    * anonymous owner id, so the id cannot be recomputed offline. Optional:
@@ -1033,16 +1038,19 @@ async function route(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    let response: Response
     try {
-      return await route(request, env)
+      response = await route(request, env)
     } catch (e) {
       // A thrown error used to surface as Cloudflare's HTML error page with no
       // CORS headers, which browsers report as a network failure.
       console.error('clex-vault unhandled error', e)
       const cors = corsHeaders(request.headers.get('Origin') ?? '', env.ALLOWED_ORIGIN ?? '*')
-      return err('Internal error', 500, cors)
+      response = err('Internal error', 500, cors)
     }
+    auditAdminRequest(ctx, env, 'vault', request, response)
+    return response
   },
 
   // Runs every hour — deletes stored bytes whose time is up (see cleanup.ts)

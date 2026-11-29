@@ -25,6 +25,10 @@ importers:
         version: 3.2.7(@types/node@25.5.2)
 
   apps/api:
+    dependencies:
+      '@clex/admin-audit':
+        specifier: workspace:*
+        version: link:../../packages/admin-audit
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^4.20240529.0
@@ -37,6 +41,13 @@ importers:
         version: 3.114.17(@cloudflare/workers-types@4.20260404.1)
 
   apps/chain:
+    dependencies:
+      '@clex/admin-audit':
+        specifier: workspace:*
+        version: link:../../packages/admin-audit
+      '@driped/proof':
+        specifier: workspace:*
+        version: link:../../packages/driped-proof
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^4.20240529.0
@@ -67,6 +78,10 @@ importers:
         version: 3.114.17(@cloudflare/workers-types@4.20260404.1)
 
   apps/vault-worker:
+    dependencies:
+      '@clex/admin-audit':
+        specifier: workspace:*
+        version: link:../../packages/admin-audit
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^4.20240524.0
@@ -112,10 +127,24 @@ importers:
         specifier: ^5.2.12
         version: 5.4.21(@types/node@25.5.2)
 
+  packages/admin-audit: {}
+
   packages/cli: {}
+
+  packages/driped-proof:
+    dependencies:
+      '@noble/curves':
+        specifier: ^2.0.1
+        version: 2.4.0
+      '@noble/hashes':
+        specifier: ^2.0.1
+        version: 2.4.0
 
   packages/frontend-core:
     dependencies:
+      '@driped/proof':
+        specifier: workspace:*
+        version: link:../driped-proof
       browser-image-compression:
         specifier: ^2.0.2
         version: 2.0.2
@@ -963,6 +992,14 @@ packages:
   '@napi-rs/canvas@0.1.97':
     resolution: {integrity: sha512-8cFniXvrIEnVwuNSRCW9wirRZbHvrD3JVujdS2P5n5xiJZNZMOZcfOvJ1pb66c7jXMKHHglJEDVJGbm8XWFcXQ==}
     engines: {node: '>= 10'}
+
+  '@noble/curves@2.4.0':
+    resolution: {integrity: sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew==}
+    engines: {node: '>= 20.19.0'}
+
+  '@noble/hashes@2.4.0':
+    resolution: {integrity: sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==}
+    engines: {node: '>= 20.19.0'}
 
   '@nodelib/fs.scandir@2.1.5':
     resolution: {integrity: sha512-vq24Bq3ym5HEQm2NKCr3yXDwjc7vTsEThRDnkp2DK9p1uqLR+DHurm/NOTo0KG7HYHU7eppKZj3MyqYuMBf62g==}
@@ -3207,6 +3244,12 @@ snapshots:
       '@napi-rs/canvas-win32-arm64-msvc': 0.1.97
       '@napi-rs/canvas-win32-x64-msvc': 0.1.97
     optional: true
+
+  '@noble/curves@2.4.0':
+    dependencies:
+      '@noble/hashes': 2.4.0
+
+  '@noble/hashes@2.4.0': {}
 
   '@nodelib/fs.scandir@2.1.5':
     dependencies:

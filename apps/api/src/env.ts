@@ -29,6 +29,10 @@ export interface Env {
    */
   CLEX_ADMIN_SECRET?: string
   ADMIN_SECRET?: string
+  /** Secrets used for asynchronous Driped Audit delivery. */
+  AUDIT_API_BASE?: string
+  AUDIT_LOG_ID?: string
+  AUDIT_API_KEY?: string
 }
 
 export function resolveAllowedOrigin(origin: string, allowedOriginsStr: string): string | null {

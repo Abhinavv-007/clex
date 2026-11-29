@@ -1,5 +1,7 @@
 export { ChainLedger } from './ledger'
 import { checkAdmin } from './adminSession'
+import { anchorRow, isProofConfigured, retryPendingAnchors } from './proofAnchor'
+import { auditAdminRequest } from '@clex/admin-audit'
 import { isFinalStatus, statusesBelow, VALID_ROUTES, VALID_STATUSES, type Env, type TransferFile } from './types'
 
 // ── Singleton ledger DO name ──────────────────────────────────────────────────
@@ -88,7 +90,7 @@ async function handleRegister(req: Request, env: Env, cors: HeadersInit): Promis
   return json({ ok: true }, { headers: cors })
 }
 
-async function handleCreateSession(req: Request, env: Env, cors: HeadersInit): Promise<Response> {
+async function handleCreateSession(req: Request, env: Env, cors: HeadersInit, ctx: ExecutionContext): Promise<Response> {
   // `meta` is an optional, additive client-supplied bag (e.g. the privacy-safe
   // receipt summary from Clex Direct+). Older deployments simply ignore it.
   // We only enforce a soft size cap so a malformed client can't bloat a row.
@@ -144,14 +146,25 @@ async function handleCreateSession(req: Request, env: Env, cors: HeadersInit): P
   // Insert session row
   await env.DB.prepare(`
     INSERT INTO transfer_sessions
-      (id, sender_chain_id, route, files_json, status, started_at, ledger_index, previous_hash, record_hash)
-    VALUES (?, ?, ?, ?, 'registered', ?, ?, ?, ?)
-  `).bind(sessionId, body.sender_chain_id, body.route, filesJson, now, ledger_index, previous_hash, record_hash).run()
+      (id, sender_chain_id, route, files_json, status, started_at, ledger_index, previous_hash, record_hash, ledger_data)
+    VALUES (?, ?, ?, ?, 'registered', ?, ?, ?, ?, ?)
+  `).bind(sessionId, body.sender_chain_id, body.route, filesJson, now, ledger_index, previous_hash, record_hash, ledgerPayload).run()
 
   // Insert initial event
   await env.DB.prepare(
     `INSERT INTO transfer_events (session_id, status, ts) VALUES (?, 'registered', ?)`
   ).bind(sessionId, now).run()
+
+  ctx.waitUntil(anchorRow(env, {
+    id: sessionId,
+    ledger_index,
+    previous_hash,
+    record_hash,
+    ledger_data: ledgerPayload,
+    started_at: now,
+    proof_index: null,
+    anchor_attempts: 0,
+  }).catch(() => undefined))
 
   return json({ session_id: sessionId, ledger_index }, { headers: cors })
 }
@@ -249,6 +262,8 @@ type SessionRow = {
   route: string; files_json: string; status: string
   started_at: number; completed_at: number | null; duration_ms: number | null
   ledger_index: number; record_hash: string; previous_hash?: string
+  proof_index: number | null
+  legacy: number | boolean
 }
 
 async function handleExplorer(req: Request, env: Env, cors: HeadersInit): Promise<Response> {
@@ -259,14 +274,20 @@ async function handleExplorer(req: Request, env: Env, cors: HeadersInit): Promis
   const [rows, total] = await Promise.all([
     env.DB.prepare(`
       SELECT id, sender_chain_id, receiver_chain_id, route, files_json, status,
-             started_at, completed_at, duration_ms, ledger_index, record_hash
+             started_at, completed_at, duration_ms, ledger_index, record_hash, proof_index,
+             CASE WHEN ledger_data IS NULL THEN 1 ELSE 0 END AS legacy
       FROM transfer_sessions ORDER BY started_at DESC LIMIT ? OFFSET ?
     `).bind(limit, (page - 1) * limit).all<SessionRow>(),
     env.DB.prepare(`SELECT COUNT(*) AS c FROM transfer_sessions`).first<{ c: number }>(),
   ])
 
   return json({
-    sessions: rows.results.map(r => ({ ...r, files: parseFiles(r.files_json), files_json: undefined })),
+    sessions: rows.results.map(r => ({
+      ...r,
+      files: parseFiles(r.files_json),
+      files_json: undefined,
+      legacy: Boolean(r.legacy),
+    })),
     total: total?.c ?? 0,
     page,
     limit,
@@ -292,6 +313,30 @@ async function handleSessionDetail(req: Request, env: Env, cors: HeadersInit, se
     files_json: undefined,
     events: events.results,
   }, { headers: cors })
+}
+
+async function handleProof(env: Env, cors: HeadersInit, sessionId: string): Promise<Response> {
+  const row = await env.DB.prepare(`
+    SELECT ledger_index, previous_hash, record_hash, ledger_data, proof_index, proof_receipt
+    FROM transfer_sessions WHERE id = ?
+  `).bind(sessionId).first<{
+    ledger_index: number
+    previous_hash: string
+    record_hash: string
+    ledger_data: string | null
+    proof_index: number | null
+    proof_receipt: string | null
+  }>()
+  if (!row || row.ledger_data === null || row.proof_index === null || row.proof_receipt === null) {
+    return json({ error: 'Not found' }, { status: 404, headers: { ...cors, 'Cache-Control': 'no-store' } })
+  }
+  return json({
+    ledger_index: row.ledger_index,
+    previous_hash: row.previous_hash,
+    record_hash: row.record_hash,
+    data: row.ledger_data,
+    receipt: JSON.parse(row.proof_receipt),
+  }, { headers: { ...cors, 'Cache-Control': 'no-store' } })
 }
 
 async function handleChains(req: Request, env: Env, cors: HeadersInit): Promise<Response> {
@@ -513,23 +558,29 @@ async function handleAdminAudit(req: Request, env: Env, cors: HeadersInit): Prom
 // ── Main fetch ────────────────────────────────────────────────────────────────
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url    = new URL(request.url)
     const origin = request.headers.get('Origin') ?? ''
     const cors   = corsHeaders(origin, env.ALLOWED_ORIGIN)
 
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
 
+    let response: Response
     try {
-      return await route(request, env, url, cors)
+      response = await route(request, env, url, cors, ctx)
     } catch (err) {
       console.error('clex-chain unhandled error', err)
-      return json({ error: 'internal_error' }, { status: 500, headers: cors })
+      response = json({ error: 'internal_error' }, { status: 500, headers: cors })
     }
+    auditAdminRequest(ctx, env, 'chain', request, response)
+    return response
+  },
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(retryPendingAnchors(env).catch(() => undefined))
   },
 } satisfies ExportedHandler<Env>
 
-async function route(request: Request, env: Env, url: URL, cors: HeadersInit): Promise<Response> {
+async function route(request: Request, env: Env, url: URL, cors: HeadersInit, ctx: ExecutionContext): Promise<Response> {
     // GET /chain/ — the Worker route clex.in/chain/* intercepts the trailing-slash
     // page request before Pages can serve it. Redirect to the canonical /chain page.
     if (request.method === 'GET' && (url.pathname === '/chain/' || url.pathname === '/chain')) {
@@ -543,13 +594,18 @@ async function route(request: Request, env: Env, url: URL, cors: HeadersInit): P
 
     // POST /chain/session
     if (request.method === 'POST' && url.pathname === '/chain/session') {
-      return handleCreateSession(request, env, cors)
+      return handleCreateSession(request, env, cors, ctx)
     }
 
     // POST /chain/session/:id/event
     const evtMatch = url.pathname.match(/^\/chain\/session\/([^/]+)\/event$/)
     if (request.method === 'POST' && evtMatch) {
       return handleAppendEvent(request, env, cors, evtMatch[1])
+    }
+
+    const proofMatch = url.pathname.match(/^\/chain\/proof\/([^/]+)$/)
+    if (request.method === 'GET' && proofMatch) {
+      return handleProof(env, cors, proofMatch[1])
     }
 
     // GET /chain/explorer
@@ -607,6 +663,7 @@ async function route(request: Request, env: Env, url: URL, cors: HeadersInit): P
           service: 'clex-chain',
           ts: Math.floor(Date.now() / 1000),
           version: 'phase-1-public-face',
+          proof: isProofConfigured(env) ? 'configured' : 'unconfigured',
         },
         {
           headers: { ...cors, 'cache-control': 'public, max-age=10, s-maxage=30' },

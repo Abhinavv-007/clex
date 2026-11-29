@@ -13,6 +13,7 @@ import {
   handlePasskeys,
 } from './adminPanel'
 import { appendCors, type Env } from './env'
+import { auditAdminRequest } from '@clex/admin-audit'
 
 // Durable Object classes are exported from the entry module; nothing else may
 // be (a non-handler export stops the Workers runtime from starting).
@@ -143,7 +144,7 @@ async function dispatch(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
     const t0 = Date.now()
     let res: Response
@@ -156,6 +157,7 @@ export default {
         headers: { 'content-type': 'application/json; charset=utf-8' },
       })
     }
+    auditAdminRequest(ctx, env, 'api', request, res)
     // Bucket the metrics route by its static shape so ids and codes don't
     // blow out the per-route map; unmatched paths share one bucket.
     const route = res.status === 404
