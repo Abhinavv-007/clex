@@ -1,6 +1,9 @@
 {
   "name": "@clex/api",
   "private": true,
+  "dependencies": {
+    "@clex/admin-audit": "workspace:*"
+  },
   "scripts": {
     "dev": "wrangler dev src/index.ts --ip 0.0.0.0 --port 8788 --inspector-port 9238",
     "build": "wrangler deploy --dry-run --outdir dist",

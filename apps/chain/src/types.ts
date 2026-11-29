@@ -1,6 +1,8 @@
 export interface Env {
   DB: D1Database
   LEDGER: DurableObjectNamespace
+  PROOF?: { append(origin: string, entries: Uint8Array[]): Promise<import('@driped/proof').Receipt[]> }
+  PROOF_ORIGIN?: string
   /**
    * The api worker's KV namespace, where clex.in/admin console sessions live.
    * Optional: without it only X-Admin-Secret reaches the admin routes.
@@ -13,6 +15,10 @@ export interface Env {
    */
   CLEX_ADMIN_SECRET?: string
   ADMIN_SECRET?: string
+  /** Secrets used for asynchronous Driped Audit delivery. */
+  AUDIT_API_BASE?: string
+  AUDIT_LOG_ID?: string
+  AUDIT_API_KEY?: string
 }
 
 export interface TransferFile {

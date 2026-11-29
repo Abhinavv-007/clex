@@ -29,6 +29,19 @@ export interface ExplorerSession {
   duration_ms: number | null
   ledger_index: number
   record_hash: string
+  proof_index?: number | null
+  legacy?: boolean
+}
+
+export interface ChainProofPayload {
+  ledger_index: number
+  previous_hash: string
+  record_hash: string
+  data: string
+  receipt: import('@driped/proof').Receipt
+  files_json: string
+  sender_chain_id: string
+  route: string
 }
 
 export interface ExplorerResponse {
@@ -118,6 +131,11 @@ export class ChainClient {
   async getSession(sessionId: string): Promise<SessionDetail | null> {
     const res = await this.get(`/chain/session/${sessionId}`)
     return res as SessionDetail | null
+  }
+
+  async getProof(sessionId: string): Promise<ChainProofPayload | null> {
+    const res = await this.get(`/chain/proof/${encodeURIComponent(sessionId)}`)
+    return res as ChainProofPayload | null
   }
 
   async getChains(page = 1, limit = 20): Promise<ChainsResponse> {

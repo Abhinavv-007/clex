@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-// @ts-expect-error — plain ESM module without type declarations
 import { inkify } from './scripts/handwriting.mjs'
 
 const webDir = resolve(__dirname)
@@ -68,6 +67,20 @@ describe('partials', () => {
     const nav = read('partials/nav.html')
     expect(nav).not.toMatch(/href="\/workspace"/)
     expect(nav).not.toMatch(/href="\/vault"/)
+  })
+})
+
+describe('security disclosure', () => {
+  it('publishes RFC 9116 security.txt as plain text without a SPA catch-all', () => {
+    const securityText = read('public/.well-known/security.txt')
+    expect(securityText).toContain('Contact: mailto:security@clex.in')
+    expect(securityText).toContain('Expires: 2027-11-28T00:00:00.000Z')
+    expect(securityText).toContain('Policy: https://github.com/Abhinavv-007/clex/blob/main/SECURITY.md')
+    expect(securityText).toContain('Preferred-Languages: en')
+    expect(securityText).toContain('Canonical: https://clex.in/.well-known/security.txt')
+    const generator = read('scripts/flatten-pages-output.mjs')
+    expect(generator).toContain("add('/.well-known/security.txt', ['Content-Type: text/plain; charset=utf-8'])")
+    expect(generator).not.toMatch(/\/\* \/\*\/index\.html/)
   })
 })
 

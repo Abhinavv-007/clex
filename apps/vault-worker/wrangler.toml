@@ -4,6 +4,8 @@ compatibility_date = "2024-05-29"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
+# Audit delivery secrets: AUDIT_API_BASE, AUDIT_LOG_ID, AUDIT_API_KEY.
+
 # ── Cron Triggers ──────────────────────────────────────────────────────────────
 [triggers]
 crons = ["0 * * * *"]   # every hour — runs pending file deletions

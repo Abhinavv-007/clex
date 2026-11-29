@@ -4,6 +4,10 @@ compatibility_date = "2024-05-29"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
+# Audit delivery secrets: AUDIT_API_BASE, AUDIT_LOG_ID, AUDIT_API_KEY.
+[triggers]
+crons = ["*/5 * * * *"]
+
 [durable_objects]
 bindings = [
   { name = "LEDGER", class_name = "ChainLedger" }
@@ -18,6 +22,11 @@ binding = "DB"
 database_name = "clex-chain"
 database_id = "b2a1c87d-ae8d-4d92-957d-b04fa74c15b0"
 
+[[services]]
+binding = "PROOF"
+service = "driped-proof-core"
+entrypoint = "ProofCore"
+
 # The api worker's KV namespace (DRIVE_SESSION_STORE there), bound here only
 # to read clex.in/admin console sessions. See src/adminSession.ts.
 [[kv_namespaces]]
@@ -26,10 +35,14 @@ id = "eea542853aed48cb94933b5ec022e35d"
 
 [vars]
 ALLOWED_ORIGIN = "*"
+PROOF_ORIGIN = "clex.in/chain"
 
 # ── Production ────────────────────────────────────────────────────────────────
 [env.production]
 name = "clex-chain-prod"
+
+[env.production.triggers]
+crons = ["*/5 * * * *"]
 
 [env.production.durable_objects]
 bindings = [
@@ -45,6 +58,11 @@ binding = "DB"
 database_name = "clex-chain"
 database_id = "b2a1c87d-ae8d-4d92-957d-b04fa74c15b0"
 
+[[env.production.services]]
+binding = "PROOF"
+service = "driped-proof-core"
+entrypoint = "ProofCore"
+
 [[env.production.kv_namespaces]]
 binding = "ADMIN_SESSIONS"
 id = "eea542853aed48cb94933b5ec022e35d"
@@ -59,3 +77,4 @@ zone_name = "clex.in"
 
 [env.production.vars]
 ALLOWED_ORIGIN = "https://clex.in, https://www.clex.in"
+PROOF_ORIGIN = "clex.in/chain"

@@ -138,6 +138,7 @@ const add = (/** @type {string} */ path, /** @type {string[]} */ lines) => {
   blocks.set(path, [...(blocks.get(path) ?? []), ...lines]);
 };
 add('/*', SITE_HEADERS);
+add('/.well-known/security.txt', ['Content-Type: text/plain; charset=utf-8']);
 // Extensionless files need an explicit content type.
 for (const route of flattened) add(`/${route}`, [HTML_TYPE]);
 for (const route of nestedRoutes) add(`/${route}/index.html`, [HTML_TYPE]);
