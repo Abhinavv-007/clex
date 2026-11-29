@@ -8,6 +8,40 @@ export interface AuditContext {
   waitUntil(promise: Promise<unknown>): void
 }
 
+type AdminWorker = 'api' | 'vault' | 'chain'
+
+interface AdminMutationRule {
+  method: string
+  path: RegExp
+  resource: string
+  operation: string
+}
+
+const ADMIN_MUTATION_RULES: Record<AdminWorker, readonly AdminMutationRule[]> = {
+  api: [
+    { method: 'POST', path: /^\/logout$/, resource: 'logout', operation: 'logout' },
+    { method: 'DELETE', path: /^\/sessions\/(?:others|[0-9a-f]{12})$/, resource: 'sessions', operation: 'revoke' },
+    { method: 'POST', path: /^\/passkeys\/register\/begin$/, resource: 'passkeys', operation: 'register_begin' },
+    { method: 'POST', path: /^\/passkeys\/register\/finish$/, resource: 'passkeys', operation: 'register' },
+    { method: 'DELETE', path: /^\/passkeys\/[A-Za-z0-9]+$/, resource: 'passkeys', operation: 'revoke' },
+    { method: 'DELETE', path: /^\/transfers\/[A-Za-z0-9]{4,32}$/, resource: 'transfers', operation: 'cancel' },
+  ],
+  vault: [
+    { method: 'PATCH', path: /^\/keys\/(?:ck_id_[0-9a-f]{32}|[A-Za-z0-9_]{1,64})$/, resource: 'keys', operation: 'update' },
+    { method: 'POST', path: /^\/keys\/(?:ck_id_[0-9a-f]{32}|[A-Za-z0-9_]{1,64})\/revoke$/, resource: 'keys', operation: 'revoke' },
+    { method: 'POST', path: /^\/keys\/(?:ck_id_[0-9a-f]{32}|[A-Za-z0-9_]{1,64})\/restore$/, resource: 'keys', operation: 'restore' },
+    { method: 'POST', path: /^\/uploads\/[0-9a-f]{32}\/revoke$/, resource: 'uploads', operation: 'revoke' },
+    { method: 'DELETE', path: /^\/attachments\/[0-9a-f]{16,64}$/, resource: 'attachments', operation: 'delete' },
+    { method: 'DELETE', path: /^\/secrets\/[a-f0-9]{8,64}$/, resource: 'secrets', operation: 'delete' },
+    { method: 'POST', path: /^\/users\/[^/]{1,128}\/revoke-keys$/, resource: 'users', operation: 'revoke_keys' },
+    { method: 'POST', path: /^\/users\/[^/]{1,128}\/revoke-uploads$/, resource: 'users', operation: 'revoke_uploads' },
+    { method: 'POST', path: /^\/users\/[^/]{1,128}\/wipe-vault$/, resource: 'users', operation: 'wipe_vault' },
+    { method: 'POST', path: /^\/users\/[^/]{1,128}\/purge$/, resource: 'users', operation: 'purge' },
+    { method: 'POST', path: /^\/maintenance\/cleanup$/, resource: 'maintenance', operation: 'cleanup' },
+  ],
+  chain: [],
+}
+
 const SAFE_META_KEYS = new Set(['method', 'result', 'reason', 'status', 'operation'])
 
 export function sanitizeAuditMeta(meta: Record<string, unknown> = {}): Record<string, string | number | boolean> {
@@ -57,37 +91,45 @@ export function auditAdminAction(
 export function auditAdminRequest(
   ctx: AuditContext,
   env: AuditEnv,
-  worker: 'api' | 'vault' | 'chain',
+  worker: AdminWorker,
   request: Request,
   response: Response,
 ): void {
-  const url = new URL(request.url)
-  const path = url.pathname
+  const path = new URL(request.url).pathname
   const method = request.method.toUpperCase()
-  const adminPath = path.match(/(?:\/api\/admin|\/chain\/admin)(\/.*)$/)
+  const adminPath = worker === 'api'
+    ? path.match(/^\/api\/admin(\/.*)$/)
+    : worker === 'vault'
+      ? path.match(/^\/(?:vault\/)?api\/admin(\/.*)$/)
+      : path.match(/^\/(?:chain|api)\/admin(\/.*)$/)
   if (!adminPath) return
 
   const actionPath = adminPath[1]
-  const isLogin = method === 'POST' &&
+  const isLogin = worker === 'api' && method === 'POST' &&
     (actionPath === '/login' || actionPath === '/login/passkey/finish')
-  if (!isLogin && !['POST', 'PATCH', 'DELETE', 'PUT'].includes(method)) return
-  if (!isLogin && actionPath.endsWith('/begin')) return
+  if (!isLogin && [401, 403, 404, 405].includes(response.status)) return
+  if (isLogin) {
+    auditAdminAction(ctx, env, worker, 'admin.login', 'admin-session', {
+      method: actionPath.includes('passkey') ? 'passkey' : 'password',
+      result: response.status < 400 ? 'success' : 'failure',
+      status: response.status,
+    })
+    return
+  }
 
-  const parts = actionPath.split('/').filter(Boolean)
-  const resource = isLogin ? 'admin-session' : `admin/${parts[0] ?? 'root'}`
-  const operation = ['revoke', 'restore', 'purge', 'wipe-vault', 'revoke-keys', 'revoke-uploads', 'cleanup', 'logout']
-    .find((value) => parts.includes(value)) ?? (method === 'PATCH' ? 'update' : method.toLowerCase())
+  const rule = ADMIN_MUTATION_RULES[worker].find(item =>
+    item.method === method && item.path.test(actionPath))
+  if (!rule) return
+
   auditAdminAction(
     ctx,
     env,
     worker,
-    isLogin ? 'admin.login' : 'admin.mutation',
-    resource,
+    'admin.mutation',
+    `admin/${rule.resource}`,
     {
-      method: isLogin
-        ? actionPath.includes('passkey') ? 'passkey' : 'password'
-        : method.toLowerCase(),
-      operation: isLogin ? undefined : operation,
+      method: rule.method.toLowerCase(),
+      operation: rule.operation,
       result: response.status < 400 ? 'success' : 'failure',
       status: response.status,
     },

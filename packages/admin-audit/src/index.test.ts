@@ -80,7 +80,7 @@ describe('admin Audit delivery', () => {
     const env = { AUDIT_API_BASE: 'https://audit.example', AUDIT_LOG_ID: 'clex', AUDIT_API_KEY: 'key' }
     auditAdminRequest(ctx, env, 'api', new Request('https://api.clex.in/api/admin/login', { method: 'POST' }), new Response(null, { status: 401 }))
     auditAdminRequest(ctx, env, 'api', new Request('https://api.clex.in/api/admin/login/passkey/finish', { method: 'POST' }), new Response(null, { status: 200 }))
-    auditAdminRequest(ctx, env, 'vault', new Request('https://api.clex.in/vault/api/admin/keys/secret-id/revoke', { method: 'POST' }), new Response(null, { status: 200 }))
+    auditAdminRequest(ctx, env, 'vault', new Request(`https://api.clex.in/vault/api/admin/keys/ck_id_${'a'.repeat(32)}/revoke`, { method: 'POST' }), new Response(null, { status: 200 }))
     await Promise.all(pending)
     expect(fetch).toHaveBeenCalledTimes(3)
     expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toMatchObject({
@@ -95,6 +95,46 @@ describe('admin Audit delivery', () => {
       action: 'admin.mutation',
       resource: 'admin/keys',
       meta: { result: 'success', operation: 'revoke' },
+    })
+  })
+  it('ignores unknown, unauthorized, and unallowlisted mutations', () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const ctx = { waitUntil() {} }
+    const env = { AUDIT_API_BASE: 'https://audit.example', AUDIT_LOG_ID: 'clex', AUDIT_API_KEY: 'key' }
+    for (const [path, status] of [
+      ['/vault/api/admin/unknown/operation', 200],
+      ['/vault/api/admin/maintenance/cleanup', 401],
+      ['/vault/api/admin/weird-segment', 200],
+    ] as const) {
+      auditAdminRequest(ctx, env, 'vault',
+        new Request(`https://api.clex.in${path}`, { method: 'POST' }),
+        new Response(null, { status }))
+    }
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('logs an authenticated real mutation and a failed login', async () => {
+    const fetch = vi.fn(async () => new Response(null, { status: 202 }))
+    vi.stubGlobal('fetch', fetch)
+    const pending: Promise<unknown>[] = []
+    const ctx = { waitUntil(promise: Promise<unknown>) { pending.push(promise) } }
+    const env = { AUDIT_API_BASE: 'https://audit.example', AUDIT_LOG_ID: 'clex', AUDIT_API_KEY: 'key' }
+    auditAdminRequest(ctx, env, 'vault',
+      new Request(`https://api.clex.in/vault/api/admin/keys/ck_id_${'b'.repeat(32)}/revoke`, { method: 'POST' }),
+      new Response(null, { status: 200 }))
+    auditAdminRequest(ctx, env, 'api',
+      new Request('https://api.clex.in/api/admin/login', { method: 'POST' }),
+      new Response(null, { status: 401 }))
+    await Promise.all(pending)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toMatchObject({
+      resource: 'admin/keys',
+      meta: { operation: 'revoke', result: 'success' },
+    })
+    expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toMatchObject({
+      action: 'admin.login',
+      meta: { method: 'password', result: 'failure' },
     })
   })
 })
