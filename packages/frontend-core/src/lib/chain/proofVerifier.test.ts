@@ -12,7 +12,7 @@ import {
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 
-import { verifyChainProof } from './proofVerifier'
+import { filesForExplorer, verifyChainProof } from './proofVerifier'
 
 function signedProof() {
   const files = [{ category: 'document', type: 'application/pdf', size: 42, hash: null }]
@@ -135,7 +135,50 @@ describe('chain proof verification', () => {
       status: 'fail',
       message: 'Displayed metadata does not match the anchored record',
     })
-    expect(result.anchoredFiles).toEqual(fixture.context.displayedFiles)
+    expect(result.anchoredFiles).toBeNull()
+    expect(filesForExplorer([...fixture.context.displayedFiles], result)).toEqual(fixture.context.displayedFiles)
+  })
+
+  it('does not return changed files when tampered data breaks the record and commitment', async () => {
+    const fixture = signedProof()
+    const changedFiles = [{ ...fixture.context.displayedFiles[0], size: 43 }]
+    const filesJson = JSON.stringify(changedFiles)
+    const data = JSON.stringify({
+      ...JSON.parse(fixture.proof.data),
+      files_hash: createHash('sha256').update(filesJson).digest('hex'),
+    })
+    const result = await verifyChainProof({
+      ...fixture.proof,
+      data,
+      files_json: filesJson,
+    }, fixture.logKey, fixture.witnessKeys, fixture.context)
+    expect(result.steps.find(item => item.id === 'record')?.status).toBe('fail')
+    expect(result.steps.find(item => item.id === 'commitment')?.status).toBe('fail')
+    expect(result.anchoredFiles).toBeNull()
+    expect(filesForExplorer([...fixture.context.displayedFiles], result)).toEqual(fixture.context.displayedFiles)
+  })
+
+  it('does not return changed files when the receipt commitment fails', async () => {
+    const fixture = signedProof()
+    const changedFiles = [{ ...fixture.context.displayedFiles[0], size: 43 }]
+    const filesJson = JSON.stringify(changedFiles)
+    const data = JSON.stringify({
+      ...JSON.parse(fixture.proof.data),
+      files_hash: createHash('sha256').update(filesJson).digest('hex'),
+    })
+    const recordHash = createHash('sha256')
+      .update(`${fixture.proof.ledger_index}:${fixture.proof.previous_hash}:${data}`)
+      .digest('hex')
+    const result = await verifyChainProof({
+      ...fixture.proof,
+      data,
+      files_json: filesJson,
+      record_hash: recordHash,
+    }, fixture.logKey, fixture.witnessKeys, fixture.context)
+    expect(result.steps.find(item => item.id === 'record')?.status).toBe('pass')
+    expect(result.steps.find(item => item.id === 'commitment')?.status).toBe('fail')
+    expect(result.anchoredFiles).toBeNull()
+    expect(filesForExplorer([...fixture.context.displayedFiles], result)).toEqual(fixture.context.displayedFiles)
   })
 
   it('leaves witness verification pending when three pinned keys are unavailable', async () => {

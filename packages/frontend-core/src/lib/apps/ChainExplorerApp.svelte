@@ -4,7 +4,7 @@
   import { getChainId, formatChainId } from '$utils/chainId'
   import { formatBytes } from '$utils/format'
   import type { ChainFile, ExplorerSession, ChainStats, SessionDetail } from '$chain/client'
-  import { verifyChainProof, type ChainVerification } from '$chain/proofVerifier'
+  import { filesForExplorer, verifyChainProof, type ChainVerification } from '$chain/proofVerifier'
 
   export let chainApiUrl = 'http://localhost:8789'
 
@@ -116,7 +116,7 @@
       })
       if (expandedId === sessionId) {
         proofVerification = result
-        verifiedFiles = result.anchoredFiles
+        verifiedFiles = filesForExplorer(session.files, result)
       }
     } catch (cause) {
       verificationError = cause instanceof Error ? cause.message : 'Could not verify this transfer.'

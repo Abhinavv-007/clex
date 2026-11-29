@@ -43,6 +43,12 @@ export interface ChainVerification {
   anchoredFiles: ChainFile[] | null
 }
 
+export function filesForExplorer(sessionFiles: ChainFile[], verification: ChainVerification): ChainFile[] {
+  return verification.status === 'fail'
+    ? sessionFiles
+    : verification.anchoredFiles ?? sessionFiles
+}
+
 const EXPECTED_ORIGIN = 'clex.in/chain'
 
 async function sha256Hex(bytes: BufferSource): Promise<string> {
@@ -216,5 +222,10 @@ export async function verifyChainProof(
   const status: VerificationStatus = steps.some((item) => item.status === 'fail')
     ? 'fail'
     : steps.some((item) => item.status === 'pending') ? 'pending' : 'pass'
-  return { status, steps, anchoredFiles: transferDetails.anchoredFiles }
+  const recordPassed = steps.find((item) => item.id === 'record')?.status === 'pass'
+  const commitmentPassed = steps.find((item) => item.id === 'commitment')?.status === 'pass'
+  const anchoredFiles = transferDetails.step.status === 'pass' && recordPassed && commitmentPassed
+    ? transferDetails.anchoredFiles
+    : null
+  return { status, steps, anchoredFiles }
 }
