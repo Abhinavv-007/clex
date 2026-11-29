@@ -166,6 +166,8 @@ The web build accepts the pinned verifier configuration through
 three witness keys). A missing log key leaves its signature and dependent
 checks pending; an incomplete witness-key set leaves cosignatures pending.
 Missing keys are never treated as a pass.
+Configure both values as GitHub Actions repository Variables for Pages
+deployments; they are public verification keys, not Secrets.
 
 Admin Audit delivery is configured independently in each of the API, Vault,
 and Chain Workers with the secrets `AUDIT_API_BASE`, `AUDIT_LOG_ID`, and
