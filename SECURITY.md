@@ -15,7 +15,7 @@ production services, access or alter user data, or perform destructive testing.
 
 ## Reporting a vulnerability
 
-Email **security@clex.in** with a description, reproduction steps, and
+Email **abhnv@abhnv.in** with a description, reproduction steps, and
 potential impact. Do not open a public issue for an unpatched vulnerability.
 We will acknowledge reports within five business days, triage within ten
 business days, and target a fix within 90 days.

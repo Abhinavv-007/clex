@@ -73,7 +73,7 @@ describe('partials', () => {
 describe('security disclosure', () => {
   it('publishes RFC 9116 security.txt as plain text without a SPA catch-all', () => {
     const securityText = read('public/.well-known/security.txt')
-    expect(securityText).toContain('Contact: mailto:security@clex.in')
+    expect(securityText).toContain('Contact: mailto:abhnv@abhnv.in')
     expect(securityText).toContain('Expires: 2027-11-28T00:00:00.000Z')
     expect(securityText).toContain('Policy: https://github.com/Abhinavv-007/clex/blob/main/SECURITY.md')
     expect(securityText).toContain('Preferred-Languages: en')

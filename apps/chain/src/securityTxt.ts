@@ -1,7 +1,7 @@
 export function securityTxtResponse(request: Request): Response {
   const canonical = new URL('/.well-known/security.txt', request.url).toString()
   const body = [
-    'Contact: mailto:security@clex.in',
+    'Contact: mailto:abhnv@abhnv.in',
     'Expires: 2027-11-28T00:00:00.000Z',
     'Policy: https://github.com/Abhinavv-007/clex/blob/main/SECURITY.md',
     'Preferred-Languages: en',
