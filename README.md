@@ -149,9 +149,11 @@ Clex Chain anchors a privacy-safe transfer record in Driped Proof Core. The
 record commits to the ledger index, previous and record hashes, and the exact
 ledger data string; filenames and file contents are not included. Open an
 anchored transfer in the Chain Explorer and choose **Verify anchored receipt**
-to check its record hash, commitment, origin, signed checkpoint, inclusion
-proof, and trusted witness cosignatures in the browser. Legacy records without
-an anchor remain labelled **Legacy, not anchored**.
+to check its transfer details (session, sender, route, and file metadata),
+record hash, commitment, origin, signed checkpoint, inclusion proof, and
+trusted witness cosignatures in the browser. The displayed file list is sourced
+from the metadata bound into the anchored record. Legacy records without an
+anchor remain labelled **Legacy, not anchored**.
 
 Operators must add `clex.in/chain` to Proof Core's `LOGS` configuration and bind
 the `driped-proof-core` service using the `ProofCore` entrypoint. The Chain

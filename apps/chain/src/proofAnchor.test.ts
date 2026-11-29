@@ -108,7 +108,15 @@ describe('Proof Core anchoring', () => {
   })
 
   it('returns only anchored proof fields with no-store caching', async () => {
-    const row = { ...fixture, proof_index: 4, proof_receipt: JSON.stringify(receipt()) }
+    const files_json = '[{"category":"document","type":"application/pdf","size":42,"hash":null}]'
+    const row = {
+      ...fixture,
+      proof_index: 4,
+      proof_receipt: JSON.stringify(receipt()),
+      files_json,
+      sender_chain_id: 'sender-1',
+      route: 'local',
+    }
     const response = await worker.fetch(
       new Request('https://clex.in/chain/proof/session-1', { headers: { Origin: 'https://clex.in' } }),
       env({ DB: d1(row) as unknown as D1Database }),
@@ -116,9 +124,11 @@ describe('Proof Core anchoring', () => {
     )
     expect(response.status).toBe(200)
     expect(response.headers.get('cache-control')).toBe('no-store')
-    expect(Object.keys(await response.json() as Record<string, unknown>).sort()).toEqual([
-      'data', 'ledger_index', 'previous_hash', 'receipt', 'record_hash',
+    const body = await response.json() as Record<string, unknown>
+    expect(Object.keys(body).sort()).toEqual([
+      'data', 'files_json', 'ledger_index', 'previous_hash', 'receipt', 'record_hash', 'route', 'sender_chain_id',
     ])
+    expect(body).toMatchObject({ files_json, sender_chain_id: 'sender-1', route: 'local' })
   })
 
   it('returns 404 for a legacy row without a stored ledger payload', async () => {

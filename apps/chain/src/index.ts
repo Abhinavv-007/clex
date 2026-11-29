@@ -317,7 +317,8 @@ async function handleSessionDetail(req: Request, env: Env, cors: HeadersInit, se
 
 async function handleProof(env: Env, cors: HeadersInit, sessionId: string): Promise<Response> {
   const row = await env.DB.prepare(`
-    SELECT ledger_index, previous_hash, record_hash, ledger_data, proof_index, proof_receipt
+    SELECT ledger_index, previous_hash, record_hash, ledger_data, proof_index, proof_receipt,
+           files_json, sender_chain_id, route
     FROM transfer_sessions WHERE id = ?
   `).bind(sessionId).first<{
     ledger_index: number
@@ -326,6 +327,9 @@ async function handleProof(env: Env, cors: HeadersInit, sessionId: string): Prom
     ledger_data: string | null
     proof_index: number | null
     proof_receipt: string | null
+    files_json: string
+    sender_chain_id: string
+    route: string
   }>()
   if (!row || row.ledger_data === null || row.proof_index === null || row.proof_receipt === null) {
     return json({ error: 'Not found' }, { status: 404, headers: { ...cors, 'Cache-Control': 'no-store' } })
@@ -336,6 +340,9 @@ async function handleProof(env: Env, cors: HeadersInit, sessionId: string): Prom
     record_hash: row.record_hash,
     data: row.ledger_data,
     receipt: JSON.parse(row.proof_receipt),
+    files_json: row.files_json,
+    sender_chain_id: row.sender_chain_id,
+    route: row.route,
   }, { headers: { ...cors, 'Cache-Control': 'no-store' } })
 }
 

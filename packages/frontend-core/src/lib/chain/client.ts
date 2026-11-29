@@ -39,6 +39,9 @@ export interface ChainProofPayload {
   record_hash: string
   data: string
   receipt: import('@driped/proof').Receipt
+  files_json: string
+  sender_chain_id: string
+  route: string
 }
 
 export interface ExplorerResponse {

@@ -3,7 +3,7 @@
   import { ChainClient } from '$chain/client'
   import { getChainId, formatChainId } from '$utils/chainId'
   import { formatBytes } from '$utils/format'
-  import type { ExplorerSession, ChainStats, SessionDetail } from '$chain/client'
+  import type { ChainFile, ExplorerSession, ChainStats, SessionDetail } from '$chain/client'
   import { verifyChainProof, type ChainVerification } from '$chain/proofVerifier'
 
   export let chainApiUrl = 'http://localhost:8789'
@@ -24,10 +24,13 @@
   let expandedId: string | null = null
   let expanded: SessionDetail | null = null
   let expandLoading = false
+  let verifiedFiles: ChainFile[] | null = null
+  let displayedFiles: ChainFile[] = []
   let proofVerification: ChainVerification | null = null
   let verificationFor = ''
   let verificationError = ''
   let verifyingProof = false
+  $: displayedFiles = verifiedFiles ?? expanded?.files ?? []
 
   let refreshTimer: ReturnType<typeof setInterval>
   const ZERO_HASH = '0'.repeat(64)
@@ -72,10 +75,18 @@
     if (expandedId === id) {
       expandedId = null
       expanded = null
+      verifiedFiles = null
+      proofVerification = null
+      verificationFor = ''
+      verificationError = ''
       return
     }
     expandedId = id
     expanded = null
+    verifiedFiles = null
+    proofVerification = null
+    verificationFor = ''
+    verificationError = ''
     expandLoading = true
     expanded = await client.getSession(id)
     expandLoading = false
@@ -83,15 +94,30 @@
 
   async function verifyProof(sessionId: string) {
     proofVerification = null
+    verifiedFiles = null
     verificationError = ''
     verificationFor = sessionId
     verifyingProof = true
     try {
+      const session = expanded
+      const displayed = sessions.find(item => item.id === sessionId)
+      if (!session || session.id !== sessionId || !displayed) {
+        throw new Error('Transfer details are no longer available.')
+      }
       const proof = await client.getProof(sessionId)
       if (!proof) throw new Error('Proof receipt is not available.')
       const env = (import.meta as unknown as { env?: Record<string, string> }).env ?? {}
       const witnessKeys = (env.VITE_PROOF_WITNESS_KEYS ?? '').split(',').map(key => key.trim()).filter(Boolean)
-      proofVerification = await verifyChainProof(proof, env.VITE_PROOF_LOG_KEY ?? '', witnessKeys)
+      const result = await verifyChainProof(proof, env.VITE_PROOF_LOG_KEY ?? '', witnessKeys, {
+        sessionId,
+        senderChainId: displayed.sender_chain_id,
+        route: displayed.route,
+        displayedFiles: session.files,
+      })
+      if (expandedId === sessionId) {
+        proofVerification = result
+        verifiedFiles = result.anchoredFiles
+      }
     } catch (cause) {
       verificationError = cause instanceof Error ? cause.message : 'Could not verify this transfer.'
     } finally {
@@ -326,9 +352,9 @@
 
                       <!-- Files -->
                       <div class="cex-detail__section">
-                        <div class="cex-detail__label">Files ({expanded.files.length})</div>
+                        <div class="cex-detail__label">Files ({displayedFiles.length})</div>
                         <div class="cex-files-list">
-                          {#each expanded.files as f}
+                          {#each displayedFiles as f}
                             <div class="cex-file-row">
                               <span class="cex-file-badge cex-file-badge--{f.category}">{f.category}</span>
                               <span class="cex-file-type">{f.type}</span>

@@ -8,6 +8,8 @@ import {
   type Receipt,
 } from '@driped/proof'
 
+import type { ChainFile } from './client'
+
 export type VerificationStatus = 'pass' | 'fail' | 'pending' | 'not_applicable'
 
 export interface VerificationStep {
@@ -23,11 +25,22 @@ export interface ChainProofData {
   record_hash: string
   data: string
   receipt: Receipt
+  files_json: string
+  sender_chain_id: string
+  route: string
+}
+
+export interface ChainProofContext {
+  sessionId: string
+  senderChainId: string
+  route: string
+  displayedFiles: readonly ChainFile[]
 }
 
 export interface ChainVerification {
   status: VerificationStatus
   steps: VerificationStep[]
+  anchoredFiles: ChainFile[] | null
 }
 
 const EXPECTED_ORIGIN = 'clex.in/chain'
@@ -41,12 +54,92 @@ function step(id: string, label: string, status: VerificationStatus, message: st
   return { id, label, status, message }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isChainFile(value: unknown): value is ChainFile {
+  if (!isRecord(value)) return false
+  return typeof value.category === 'string' &&
+    typeof value.type === 'string' &&
+    typeof value.size === 'number' &&
+    Number.isFinite(value.size) &&
+    value.size >= 0 &&
+    (value.hash === null || typeof value.hash === 'string')
+}
+
+function parseFilesJson(filesJson: string): ChainFile[] | null {
+  try {
+    const files: unknown = JSON.parse(filesJson)
+    return Array.isArray(files) && files.every(isChainFile) ? files : null
+  } catch {
+    return null
+  }
+}
+
+function sameFiles(left: readonly ChainFile[], right: readonly ChainFile[]): boolean {
+  try {
+    return encodeHex(jcsBytes(left)) === encodeHex(jcsBytes(right))
+  } catch {
+    return false
+  }
+}
+
+async function verifyTransferDetails(
+  proof: ChainProofData,
+  context: ChainProofContext,
+): Promise<{ step: VerificationStep; anchoredFiles: ChainFile[] | null }> {
+  let data: Record<string, unknown> | null = null
+  try {
+    const parsed: unknown = JSON.parse(proof.data)
+    if (isRecord(parsed)) data = parsed
+  } catch {
+    // Invalid ledger data is reported by this step.
+  }
+
+  const files = parseFilesJson(proof.files_json)
+  const filesHashMatches = Boolean(
+    data &&
+    files &&
+    typeof data.files_hash === 'string' &&
+    await sha256Hex(new TextEncoder().encode(proof.files_json)) === data.files_hash,
+  )
+  const sessionMatches = data?.session_id === context.sessionId
+  const senderMatches = data?.sender_chain_id === proof.sender_chain_id &&
+    proof.sender_chain_id === context.senderChainId
+  const routeMatches = data?.route === proof.route && proof.route === context.route
+  const displayedFilesMatch = files !== null && sameFiles(files, context.displayedFiles)
+
+  let message = 'Transfer details match the anchored record.'
+  if (!data) message = 'Ledger transfer details are invalid.'
+  else if (!files) message = 'Anchored file metadata is invalid.'
+  else if (!filesHashMatches) message = 'File metadata hash does not match the anchored record.'
+  else if (!sessionMatches) message = 'Session ID does not match the requested transfer.'
+  else if (!senderMatches || !routeMatches) message = 'Displayed transfer details do not match the anchored record.'
+  else if (!displayedFilesMatch) message = 'Displayed metadata does not match the anchored record'
+
+  const validIdentity = filesHashMatches && sessionMatches && senderMatches && routeMatches
+  return {
+    step: step(
+      'transfer-details',
+      'Transfer details',
+      validIdentity && displayedFilesMatch ? 'pass' : 'fail',
+      message,
+    ),
+    anchoredFiles: validIdentity ? files : null,
+  }
+}
+
 export async function verifyChainProof(
   proof: ChainProofData,
   logKey: string,
   witnessKeys: readonly string[],
+  context: ChainProofContext,
 ): Promise<ChainVerification> {
   const steps: VerificationStep[] = []
+  const transferDetails = await verifyTransferDetails(proof, context)
+  steps.push(transferDetails.step)
+
   const expectedRecordHash = await sha256Hex(
     new TextEncoder().encode(`${proof.ledger_index}:${proof.previous_hash}:${proof.data}`),
   )
@@ -123,5 +216,5 @@ export async function verifyChainProof(
   const status: VerificationStatus = steps.some((item) => item.status === 'fail')
     ? 'fail'
     : steps.some((item) => item.status === 'pending') ? 'pending' : 'pass'
-  return { status, steps }
+  return { status, steps, anchoredFiles: transferDetails.anchoredFiles }
 }

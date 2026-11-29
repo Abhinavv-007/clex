@@ -15,16 +15,23 @@ import { describe, expect, it } from 'vitest'
 import { verifyChainProof } from './proofVerifier'
 
 function signedProof() {
-  const ledgerData = '{"route":"local","session_id":"demo"}'
+  const files = [{ category: 'document', type: 'application/pdf', size: 42, hash: null }]
+  const filesJson = JSON.stringify(files)
+  const ledgerData = JSON.stringify({
+    session_id: 'demo',
+    sender_chain_id: 'sender-1',
+    route: 'local',
+    files_hash: createHash('sha256').update(filesJson).digest('hex'),
+  })
   const previousHash = '0'.repeat(64)
   const recordHash = createHash('sha256').update(`2:${previousHash}:${ledgerData}`).digest('hex')
-  const coordinates = {
+  const entryCoordinates = {
     ledger_index: 2,
     previous_hash: previousHash,
     record_hash: recordHash,
     data: ledgerData,
   }
-  const commitment = createHash('sha256').update(jcs(coordinates)).digest('hex')
+  const commitment = createHash('sha256').update(jcs(entryCoordinates)).digest('hex')
   const entryBytes = encodeEntry({ v: 1, kind: 'clex.transfer', t: 1_700_000_000, c: commitment })
   const checkpointBody = formatCheckpoint({
     origin: 'clex.in/chain',
@@ -47,8 +54,17 @@ function signedProof() {
   return {
     logKey,
     witnessKeys,
+    context: {
+      sessionId: 'demo',
+      senderChainId: 'sender-1',
+      route: 'local',
+      displayedFiles: files,
+    },
     proof: {
-      ...coordinates,
+      ...entryCoordinates,
+      files_json: filesJson,
+      sender_chain_id: 'sender-1',
+      route: 'local',
       receipt: {
         v: 1 as const,
         origin: 'clex.in/chain',
@@ -64,9 +80,11 @@ function signedProof() {
 describe('chain proof verification', () => {
   it('passes a valid record, signed receipt, inclusion proof and witness quorum', async () => {
     const fixture = signedProof()
-    const result = await verifyChainProof(fixture.proof, fixture.logKey, fixture.witnessKeys)
+    const result = await verifyChainProof(fixture.proof, fixture.logKey, fixture.witnessKeys, fixture.context)
     expect(result.status).toBe('pass')
     expect(result.steps.every(item => item.status === 'pass')).toBe(true)
+    expect(result.steps[0]).toMatchObject({ id: 'transfer-details', label: 'Transfer details', status: 'pass' })
+    expect(result.anchoredFiles).toEqual(fixture.context.displayedFiles)
   })
 
   it('fails when the public ledger record has been tampered with', async () => {
@@ -74,15 +92,55 @@ describe('chain proof verification', () => {
     const result = await verifyChainProof({
       ...fixture.proof,
       record_hash: '0'.repeat(64),
-    }, fixture.logKey, fixture.witnessKeys)
+    }, fixture.logKey, fixture.witnessKeys, fixture.context)
     expect(result.status).toBe('fail')
     expect(result.steps.find(item => item.id === 'record')?.status).toBe('fail')
     expect(result.steps.find(item => item.id === 'commitment')?.status).toBe('fail')
   })
 
+  it('fails if the returned file metadata differs from the anchored files hash', async () => {
+    const fixture = signedProof()
+    const result = await verifyChainProof({
+      ...fixture.proof,
+      files_json: '[]',
+    }, fixture.logKey, fixture.witnessKeys, fixture.context)
+    expect(result.status).toBe('fail')
+    expect(result.steps[0]).toMatchObject({
+      id: 'transfer-details',
+      status: 'fail',
+      message: 'File metadata hash does not match the anchored record.',
+    })
+    expect(result.anchoredFiles).toBeNull()
+  })
+
+  it('fails if the anchored session id differs from the requested session', async () => {
+    const fixture = signedProof()
+    const result = await verifyChainProof(fixture.proof, fixture.logKey, fixture.witnessKeys, {
+      ...fixture.context,
+      sessionId: 'another-session',
+    })
+    expect(result.steps[0]).toMatchObject({
+      status: 'fail',
+      message: 'Session ID does not match the requested transfer.',
+    })
+  })
+
+  it('fails if the separately displayed file metadata differs from the anchored files', async () => {
+    const fixture = signedProof()
+    const result = await verifyChainProof(fixture.proof, fixture.logKey, fixture.witnessKeys, {
+      ...fixture.context,
+      displayedFiles: [{ ...fixture.context.displayedFiles[0], size: 43 }],
+    })
+    expect(result.steps[0]).toMatchObject({
+      status: 'fail',
+      message: 'Displayed metadata does not match the anchored record',
+    })
+    expect(result.anchoredFiles).toEqual(fixture.context.displayedFiles)
+  })
+
   it('leaves witness verification pending when three pinned keys are unavailable', async () => {
     const fixture = signedProof()
-    const result = await verifyChainProof(fixture.proof, fixture.logKey, [])
+    const result = await verifyChainProof(fixture.proof, fixture.logKey, [], fixture.context)
     expect(result.status).toBe('pending')
     expect(result.steps.find(item => item.id === 'signature')?.status).toBe('pass')
     expect(result.steps.find(item => item.id === 'cosignatures')).toMatchObject({
@@ -93,7 +151,7 @@ describe('chain proof verification', () => {
 
   it('does not pass when verification keys are not configured', async () => {
     const fixture = signedProof()
-    const result = await verifyChainProof(fixture.proof, '', fixture.witnessKeys)
+    const result = await verifyChainProof(fixture.proof, '', fixture.witnessKeys, fixture.context)
     expect(result.status).toBe('pending')
     expect(result.steps.find(item => item.id === 'signature')).toMatchObject({
       status: 'pending',
