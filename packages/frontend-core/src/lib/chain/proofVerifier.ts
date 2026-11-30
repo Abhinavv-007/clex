@@ -54,7 +54,7 @@ export function filesForExplorer(sessionFiles: ChainFile[], verification: ChainV
     : verification.anchoredFiles ?? sessionFiles
 }
 
-const EXPECTED_ORIGIN = 'proof.driped.in/app/clex-chain'
+const EXPECTED_ORIGIN = 'proof.abhnv.in/app/clex-chain'
 const PUBLIC_LOG_BASE = `https://${EXPECTED_ORIGIN}`
 
 class PublicLogUnavailable extends Error {}

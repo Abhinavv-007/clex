@@ -156,7 +156,7 @@ from the metadata bound into the anchored record. Legacy records without an
 anchor remain labelled **Legacy, not anchored**.
 
 The Chain Worker uses the public Proof Core origin
-`proof.driped.in/app/clex-chain` and a `PROOF` service binding in both default
+`proof.abhnv.in/app/clex-chain` and a `PROOF` service binding in both default
 and production Wrangler environments. Apply Chain's D1 migrations before
 deploying the updated Worker.
 
