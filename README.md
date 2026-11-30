@@ -155,11 +155,10 @@ trusted witness cosignatures in the browser. The displayed file list is sourced
 from the metadata bound into the anchored record. Legacy records without an
 anchor remain labelled **Legacy, not anchored**.
 
-Operators must add `clex.in/chain` to Proof Core's `LOGS` configuration and bind
-the `driped-proof-core` service using the `ProofCore` entrypoint. The Chain
-Worker uses `PROOF_ORIGIN=clex.in/chain` and a `PROOF` service binding in both
-default and production Wrangler environments. Apply Chain's D1 migrations
-before deploying the updated Worker.
+The Chain Worker uses the public Proof Core origin
+`proof.driped.in/app/clex-chain` and a `PROOF` service binding in both default
+and production Wrangler environments. Apply Chain's D1 migrations before
+deploying the updated Worker.
 
 The web build accepts the pinned verifier configuration through
 `VITE_PROOF_LOG_KEY` and `VITE_PROOF_WITNESS_KEYS` (a comma-separated list of

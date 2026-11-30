@@ -1,7 +1,12 @@
 import {
   decodeBase64,
   decodeEntry,
+  encodeBase64,
   encodeHex,
+  entryBundlePath,
+  inclusionProofFromTiles,
+  parseEntryBundle,
+  rootFromTiles,
   jcsBytes,
   verifyCheckpoint,
   verifyReceipt,
@@ -49,7 +54,109 @@ export function filesForExplorer(sessionFiles: ChainFile[], verification: ChainV
     : verification.anchoredFiles ?? sessionFiles
 }
 
-const EXPECTED_ORIGIN = 'clex.in/chain'
+const EXPECTED_ORIGIN = 'proof.driped.in/app/clex-chain'
+const PUBLIC_LOG_BASE = `https://${EXPECTED_ORIGIN}`
+
+class PublicLogUnavailable extends Error {}
+
+async function fetchPublicResource(path: string, fetcher: typeof fetch): Promise<Response> {
+  let response: Response
+  try {
+    response = await fetcher(`${PUBLIC_LOG_BASE}/${path}`, {
+      cache: 'no-store',
+      credentials: 'omit',
+    })
+  } catch {
+    throw new PublicLogUnavailable()
+  }
+  if (!response.ok) {
+    if (response.status >= 500) throw new PublicLogUnavailable()
+    throw new Error(`Public log resource returned ${response.status}.`)
+  }
+  return response
+}
+
+async function verifyPublicLog(
+  receipt: Receipt,
+  logKey: string,
+  fetcher: typeof fetch,
+): Promise<VerificationStep> {
+  if (!logKey) {
+    return step('public-log', 'Public log', 'pending', 'Waiting for the pinned log key.')
+  }
+
+  try {
+    const checkpointResponse = await fetchPublicResource('checkpoint', fetcher)
+    const checkpointText = await checkpointResponse.text()
+    const verifiedCheckpoint = verifyCheckpoint(checkpointText, [logKey])
+    const checkpoint = verifiedCheckpoint.checkpoint
+    if (checkpoint.origin !== EXPECTED_ORIGIN) throw new Error('Public checkpoint origin does not match.')
+    if (!Number.isSafeInteger(receipt.index) || receipt.index < 0 || BigInt(receipt.index) >= checkpoint.size) {
+      throw new Error('Receipt index is outside the public checkpoint.')
+    }
+
+    const index = BigInt(receipt.index)
+    const bundleIndex = index / 256n
+    const bundleStart = bundleIndex * 256n
+    const bundleWidth = Number(
+      checkpoint.size - bundleStart < 256n ? checkpoint.size - bundleStart : 256n,
+    )
+    const bundlePath = entryBundlePath(bundleIndex, bundleWidth < 256 ? bundleWidth : undefined)
+    const bundleResponse = await fetchPublicResource(bundlePath, fetcher)
+    const bundle = parseEntryBundle(
+      new Uint8Array(await bundleResponse.arrayBuffer()),
+      bundleWidth,
+    )
+    const entry = bundle[Number(index % 256n)]
+    if (!entry || encodeHex(entry) !== encodeHex(decodeBase64(receipt.entry))) {
+      throw new Error('Public entry bundle does not match the receipt.')
+    }
+
+    const tileCache = new Map<string, Promise<Uint8Array>>()
+    const tileReader = {
+      readTiles(paths: readonly string[]) {
+        return Promise.all(paths.map((path) => {
+          const cached = tileCache.get(path)
+          if (cached) return cached
+          const pending = fetchPublicResource(path, fetcher).then(async (response) =>
+            new Uint8Array(await response.arrayBuffer()),
+          )
+          tileCache.set(path, pending)
+          return pending
+        }))
+      },
+    }
+    const root = await rootFromTiles(checkpoint.size, tileReader)
+    if (encodeHex(root) !== encodeHex(checkpoint.root)) {
+      throw new Error('Public tiles do not match the signed checkpoint.')
+    }
+    const proof = await inclusionProofFromTiles(index, checkpoint.size, tileReader)
+    const currentReceipt = {
+      ...receipt,
+      origin: EXPECTED_ORIGIN,
+      entry: encodeBase64(entry),
+      checkpoint: checkpointText,
+      proof: proof.map(encodeBase64),
+    }
+    const inclusion = verifyReceipt(currentReceipt, [logKey], {
+      expectedOrigin: EXPECTED_ORIGIN,
+      expectedCommitment: decodeEntry(entry).c,
+    })
+    if (!inclusion.ok) throw new Error(inclusion.reason)
+
+    return step('public-log', 'Public log', 'pass', 'Current checkpoint and tiles match the receipt.')
+  } catch (error) {
+    if (error instanceof PublicLogUnavailable) {
+      return step('public-log', 'Public log', 'pending', 'The public log is temporarily unavailable.')
+    }
+    return step(
+      'public-log',
+      'Public log',
+      'fail',
+      error instanceof Error ? error.message : 'Public log verification failed.',
+    )
+  }
+}
 
 async function sha256Hex(bytes: BufferSource): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', bytes)
@@ -141,6 +248,7 @@ export async function verifyChainProof(
   logKey: string,
   witnessKeys: readonly string[],
   context: ChainProofContext,
+  fetcher: typeof fetch = fetch,
 ): Promise<ChainVerification> {
   const steps: VerificationStep[] = []
   const transferDetails = await verifyTransferDetails(proof, context)
@@ -218,6 +326,8 @@ export async function verifyChainProof(
       }
     }
   }
+
+  steps.push(await verifyPublicLog(proof.receipt, logKey, fetcher))
 
   const status: VerificationStatus = steps.some((item) => item.status === 'fail')
     ? 'fail'

@@ -2,7 +2,7 @@ import { decodeEntry, encodeEntry, encodeHex, jcsBytes, type Receipt } from '@dr
 
 import type { Env } from './types'
 
-export const CHAIN_ORIGIN = 'clex.in/chain'
+export const CHAIN_ORIGIN = 'proof.driped.in/app/clex-chain'
 const MAX_ANCHOR_ATTEMPTS = 10
 
 export interface AnchorRow {

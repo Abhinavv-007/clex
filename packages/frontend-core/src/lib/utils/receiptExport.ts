@@ -49,7 +49,11 @@ export function receiptText(receipt: TransferReceipt): string {
     ...lines.map((l) => `${l.label.padEnd(pad)}${l.value}`),
   ]
   if (receipt.rootHash) out.push(`${'Proof root'.padEnd(pad)}${receipt.rootHash}`)
-  out.push('', receipt.verified ? `Verified. ${FOOTER}.` : `Not verified. ${FOOTER}.`, 'https://clex.in/chain')
+  out.push(
+    '',
+    receipt.verified ? `Verified. ${FOOTER}.` : `Not verified. ${FOOTER}.`,
+    'https://proof.driped.in/app/clex-chain/checkpoint',
+  )
   return out.join('\n')
 }
 
@@ -183,7 +187,7 @@ export async function receiptPng(receipt: TransferReceipt): Promise<Blob> {
   ctx.textAlign = 'center'
   ctx.fillStyle = mute
   ctx.font = `10px ${mono}`
-  ctx.fillText('clex.in/chain', W / 2, y)
+  ctx.fillText('proof.driped.in/app/clex-chain', W / 2, y)
 
   return await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not make the image'))), 'image/png')
