@@ -39,9 +39,6 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build frontend
-        env:
-          VITE_PROOF_LOG_KEY: ${{ vars.VITE_PROOF_LOG_KEY }}
-          VITE_PROOF_WITNESS_KEYS: ${{ vars.VITE_PROOF_WITNESS_KEYS }}
         run: pnpm --filter @clex/frontend build
 
       - name: Build workers

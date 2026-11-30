@@ -52,9 +52,8 @@ import {
  *   GET    /vault/api/health                    — health check
  *   *      /vault/api/admin/*                   — operator console (see admin.ts)
  *
- * Cron (every hour):
- *   Queries pending_deletions where delete_at <= now(), deletes from Supabase,
- *   removes from D1 attachments + pending_deletions.
+ * Cron (every five minutes):
+ *   Retries pending Chain anchors; at minute 0, also runs pending deletions.
  */
 
 export interface Env {
@@ -84,6 +83,9 @@ export interface Env {
   AUDIT_API_BASE?: string
   AUDIT_LOG_ID?: string
   AUDIT_API_KEY?: string
+  CHAIN?: {
+    runScheduled(): Promise<void>
+  }
   /**
    * Keys the HMAC that turns a (device fingerprint, IP) pair into an
    * anonymous owner id, so the id cannot be recomputed offline. Optional:
@@ -1058,8 +1060,17 @@ export default {
     return response
   },
 
-  // Runs every hour — deletes stored bytes whose time is up (see cleanup.ts)
-  async scheduled(_event: ScheduledEvent, env: Env): Promise<void> {
-    await runPendingDeletions(env)
+  // Runs every five minutes; pending deletions are swept at the top of each hour.
+  async scheduled(event: ScheduledEvent, env: Env): Promise<void> {
+    if (env.CHAIN) {
+      try {
+        await env.CHAIN.runScheduled()
+      } catch (error) {
+        console.error('clex-vault chain scheduled task failed', error)
+      }
+    }
+    if (new Date(event.scheduledTime).getUTCMinutes() === 0) {
+      await runPendingDeletions(env)
+    }
   },
 }

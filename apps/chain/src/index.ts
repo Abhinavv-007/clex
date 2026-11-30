@@ -1,9 +1,11 @@
-export { ChainLedger } from './ledger'
+import { WorkerEntrypoint } from 'cloudflare:workers'
 import { checkAdmin } from './adminSession'
 import { anchorRow, isProofConfigured, retryPendingAnchors } from './proofAnchor'
 import { auditAdminRequest } from '@clex/admin-audit'
 import { isFinalStatus, statusesBelow, VALID_ROUTES, VALID_STATUSES, type Env, type TransferFile } from './types'
 import { securityTxtResponse } from './securityTxt'
+
+export { ChainLedger } from './ledger'
 
 // ── Singleton ledger DO name ──────────────────────────────────────────────────
 const LEDGER_NAME = 'global'
@@ -727,4 +729,10 @@ async function route(request: Request, env: Env, url: URL, cors: HeadersInit, ct
     }
 
     return json({ error: 'Not found' }, { status: 404, headers: cors })
+}
+
+export class ChainEntrypoint extends WorkerEntrypoint<Env> {
+  runScheduled(): Promise<void> {
+    return retryPendingAnchors(this.env)
+  }
 }

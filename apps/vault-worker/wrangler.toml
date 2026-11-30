@@ -8,7 +8,12 @@ workers_dev = true
 
 # ── Cron Triggers ──────────────────────────────────────────────────────────────
 [triggers]
-crons = ["0 * * * *"]   # every hour — runs pending file deletions
+crons = ["*/5 * * * *"]
+
+[[services]]
+binding = "CHAIN"
+service = "clex-chain"
+entrypoint = "ChainEntrypoint"
 
 # ── KV Namespaces ──────────────────────────────────────────────────────────────
 [[kv_namespaces]]
@@ -68,7 +73,12 @@ FIREBASE_PROJECT_ID = "clex-in"
 name = "clex-vault-prod"
 
 [env.production.triggers]
-crons = ["0 * * * *"]
+crons = ["*/5 * * * *"]
+
+[[env.production.services]]
+binding = "CHAIN"
+service = "clex-chain-prod"
+entrypoint = "ChainEntrypoint"
 
 [[env.production.kv_namespaces]]
 binding = "VAULT_SECRETS"
