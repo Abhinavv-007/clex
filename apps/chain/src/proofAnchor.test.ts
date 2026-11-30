@@ -35,7 +35,14 @@ function d1(first: unknown = null, rows: AnchorRow[] = []) {
 }
 
 function receipt(index = 4): Receipt {
-  return { v: 1, origin: 'clex.in/chain', index, entry: 'AA==', checkpoint: 'note', proof: [] }
+  return {
+    v: 1,
+    origin: 'proof.driped.in/app/clex-chain',
+    index,
+    entry: 'AA==',
+    checkpoint: 'note',
+    proof: [],
+  }
 }
 
 function env(overrides: Partial<Env> = {}): Env {
@@ -62,9 +69,9 @@ describe('Proof Core anchoring', () => {
   it('stores the receipt after a successful append', async () => {
     const db = d1()
     const append = vi.fn(async (_origin: string, _entries: Uint8Array[]) => [receipt()])
-    await anchorRow(env({ DB: db as unknown as D1Database, PROOF: { append }, PROOF_ORIGIN: 'clex.in/chain' }), fixture)
+    await anchorRow(env({ DB: db as unknown as D1Database, PROOF: { append }, PROOF_ORIGIN: 'proof.driped.in/app/clex-chain' }), fixture)
     expect(append).toHaveBeenCalledOnce()
-    expect(append.mock.calls[0][0]).toBe('clex.in/chain')
+    expect(append.mock.calls[0][0]).toBe('proof.driped.in/app/clex-chain')
     expect(db.runs[0][1]).toBe(4)
     expect(db.runs[0][2]).toContain('"index":4')
     expect(db.runs[0][3]).toEqual(expect.any(Number))
@@ -75,7 +82,7 @@ describe('Proof Core anchoring', () => {
     const append = vi.fn(async (_origin: string, _entries: Uint8Array[]) => [receipt()])
       .mockRejectedValueOnce(new Error('unavailable'))
       .mockResolvedValueOnce([receipt(5)])
-    const workerEnv = env({ DB: db as unknown as D1Database, PROOF: { append }, PROOF_ORIGIN: 'clex.in/chain' })
+    const workerEnv = env({ DB: db as unknown as D1Database, PROOF: { append }, PROOF_ORIGIN: 'proof.driped.in/app/clex-chain' })
     await retryPendingAnchors(workerEnv)
     await retryPendingAnchors(workerEnv)
     expect(append).toHaveBeenCalledTimes(2)
@@ -85,7 +92,7 @@ describe('Proof Core anchoring', () => {
 
   it('stops retrying a row after ten attempts', async () => {
     const append = vi.fn(async (_origin: string, _entries: Uint8Array[]) => [receipt()])
-    await anchorRow(env({ PROOF: { append }, PROOF_ORIGIN: 'clex.in/chain' }), {
+    await anchorRow(env({ PROOF: { append }, PROOF_ORIGIN: 'proof.driped.in/app/clex-chain' }), {
       ...fixture, anchor_attempts: 10,
     })
     expect(append).not.toHaveBeenCalled()
@@ -100,7 +107,7 @@ describe('Proof Core anchoring', () => {
 
   it('leaves legacy ledger rows unanchored without inventing ledger data', async () => {
     const append = vi.fn(async (_origin: string, _entries: Uint8Array[]) => [receipt()])
-    await anchorRow(env({ PROOF: { append }, PROOF_ORIGIN: 'clex.in/chain' }), {
+    await anchorRow(env({ PROOF: { append }, PROOF_ORIGIN: 'proof.driped.in/app/clex-chain' }), {
       ...fixture,
       ledger_data: null,
     })

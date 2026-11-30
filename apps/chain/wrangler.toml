@@ -35,7 +35,7 @@ id = "eea542853aed48cb94933b5ec022e35d"
 
 [vars]
 ALLOWED_ORIGIN = "*"
-PROOF_ORIGIN = "clex.in/chain"
+PROOF_ORIGIN = "proof.driped.in/app/clex-chain"
 
 # ── Production ────────────────────────────────────────────────────────────────
 [env.production]
@@ -77,4 +77,4 @@ zone_name = "clex.in"
 
 [env.production.vars]
 ALLOWED_ORIGIN = "https://clex.in, https://www.clex.in"
-PROOF_ORIGIN = "clex.in/chain"
+PROOF_ORIGIN = "proof.driped.in/app/clex-chain"
