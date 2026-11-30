@@ -52,7 +52,7 @@ export function receiptText(receipt: TransferReceipt): string {
   out.push(
     '',
     receipt.verified ? `Verified. ${FOOTER}.` : `Not verified. ${FOOTER}.`,
-    'https://proof.driped.in/app/clex-chain/checkpoint',
+    'https://proof.abhnv.in/app/clex-chain/checkpoint',
   )
   return out.join('\n')
 }
@@ -187,7 +187,7 @@ export async function receiptPng(receipt: TransferReceipt): Promise<Blob> {
   ctx.textAlign = 'center'
   ctx.fillStyle = mute
   ctx.font = `10px ${mono}`
-  ctx.fillText('proof.driped.in/app/clex-chain', W / 2, y)
+  ctx.fillText('proof.abhnv.in/app/clex-chain', W / 2, y)
 
   return await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not make the image'))), 'image/png')

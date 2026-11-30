@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest'
 import { filesForExplorer, verifyChainProof } from './proofVerifier'
 
 function signedProof() {
-  const origin = 'proof.driped.in/app/clex-chain'
+  const origin = 'proof.abhnv.in/app/clex-chain'
   const files = [{ category: 'document', type: 'application/pdf', size: 42, hash: null }]
   const filesJson = JSON.stringify(files)
   const ledgerData = JSON.stringify({
@@ -49,10 +49,10 @@ function signedProof() {
   let checkpoint = signNote(checkpointBody, origin, logSeed)
   const witnessSeeds = [2, 3, 4].map(value => new Uint8Array(32).fill(value))
   const witnessKeys = witnessSeeds.map((seed, index) =>
-    verifierKeyForCosignerSeed(`witness-${index + 1}.driped.in`, seed))
+    verifierKeyForCosignerSeed(`witness-${index + 1}.abhnv.in`, seed))
   const timestamp = Math.floor(Date.now() / 1000)
   witnessSeeds.slice(0, 2).forEach((seed, index) => {
-    const name = `witness-${index + 1}.driped.in`
+    const name = `witness-${index + 1}.abhnv.in`
     const signature = encodeBase64(cosignCheckpoint(checkpointBody, name, seed, timestamp))
     checkpoint = `${checkpoint.trimEnd()}\n— ${name} ${signature}\n`
   })
@@ -115,9 +115,9 @@ describe('chain proof verification', () => {
     expect(result.steps.every(item => item.status === 'pass')).toBe(true)
     expect(result.steps[0]).toMatchObject({ id: 'transfer-details', label: 'Transfer details', status: 'pass' })
     expect(result.steps.find(item => item.id === 'public-log')?.status).toBe('pass')
-    expect(fixture.fetches).toContain('https://proof.driped.in/app/clex-chain/checkpoint')
-    expect(fixture.fetches).toContain('https://proof.driped.in/app/clex-chain/tile/entries/000.p/1')
-    expect(fixture.fetches).toContain('https://proof.driped.in/app/clex-chain/tile/0/000.p/1')
+    expect(fixture.fetches).toContain('https://proof.abhnv.in/app/clex-chain/checkpoint')
+    expect(fixture.fetches).toContain('https://proof.abhnv.in/app/clex-chain/tile/entries/000.p/1')
+    expect(fixture.fetches).toContain('https://proof.abhnv.in/app/clex-chain/tile/0/000.p/1')
     expect(result.anchoredFiles).toEqual(fixture.context.displayedFiles)
   })
 
