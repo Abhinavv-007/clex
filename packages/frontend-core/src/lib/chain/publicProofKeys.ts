@@ -1,6 +1,9 @@
 export const CLEX_CHAIN_LOG_KEY =
   'proof.abhnv.in/app/clex-chain+2b467837+AdeMOiTC23icHHldhWZc0V31CrnxPPxJOjr8KQxN91Bb'
 
+export const CLEX_ROOT_LOG_KEY =
+  'proof.abhnv.in/root+85b8e1f2+Ac4AFI6NEIQIlEsS5iSxYV5j5EJUVCg4R88POAU8fOSY'
+
 export const CLEX_CHAIN_WITNESS_KEYS = [
   'witness-1.abhnv.in+6950346b+BO2cqQUAk7PQLn7fCrdkujw6wD5yRG2nxRxWTqNUIbvk',
   'witness-2.abhnv.in+43288bd5+BFSgYdsVtDrElEXzf+RmGbl7ClVBgh7aEt8TeT+P5Tp2',

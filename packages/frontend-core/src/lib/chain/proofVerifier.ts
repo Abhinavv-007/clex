@@ -3,12 +3,16 @@ import {
   decodeEntry,
   encodeBase64,
   encodeHex,
+  consistencyProofFromTiles,
   entryBundlePath,
+  hashTileEntry,
   inclusionProofFromTiles,
   parseEntryBundle,
   rootFromTiles,
   jcsBytes,
+  verifyConsistency,
   verifyCheckpoint,
+  verifyInclusion,
   verifyReceipt,
   type Receipt,
 } from '@driped/proof'
@@ -56,13 +60,19 @@ export function filesForExplorer(sessionFiles: ChainFile[], verification: ChainV
 
 const EXPECTED_ORIGIN = 'proof.abhnv.in/app/clex-chain'
 const PUBLIC_LOG_BASE = `https://${EXPECTED_ORIGIN}`
+const ROOT_LOG_ORIGIN = 'proof.abhnv.in/root'
+const ROOT_LOG_BASE = `https://${ROOT_LOG_ORIGIN}`
 
 class PublicLogUnavailable extends Error {}
 
-async function fetchPublicResource(path: string, fetcher: typeof fetch): Promise<Response> {
+async function fetchPublicResource(
+  path: string,
+  fetcher: typeof fetch,
+  base = PUBLIC_LOG_BASE,
+): Promise<Response> {
   let response: Response
   try {
-    response = await fetcher(`${PUBLIC_LOG_BASE}/${path}`, {
+    response = await fetcher(`${base}/${path}`, {
       cache: 'no-store',
       credentials: 'omit',
     })
@@ -76,6 +86,37 @@ async function fetchPublicResource(path: string, fetcher: typeof fetch): Promise
   return response
 }
 
+async function responseText(response: Response): Promise<string> {
+  try {
+    return await response.text()
+  } catch {
+    throw new PublicLogUnavailable()
+  }
+}
+
+async function responseBytes(response: Response): Promise<Uint8Array> {
+  try {
+    return new Uint8Array(await response.arrayBuffer())
+  } catch {
+    throw new PublicLogUnavailable()
+  }
+}
+
+function tileReader(base: string, fetcher: typeof fetch) {
+  const cache = new Map<string, Promise<Uint8Array>>()
+  return {
+    readTiles(paths: readonly string[]) {
+      return Promise.all(paths.map((path) => {
+        const cached = cache.get(path)
+        if (cached) return cached
+        const pending = fetchPublicResource(path, fetcher, base).then(responseBytes)
+        cache.set(path, pending)
+        return pending
+      }))
+    },
+  }
+}
+
 async function verifyPublicLog(
   receipt: Receipt,
   logKey: string,
@@ -87,7 +128,7 @@ async function verifyPublicLog(
 
   try {
     const checkpointResponse = await fetchPublicResource('checkpoint', fetcher)
-    const checkpointText = await checkpointResponse.text()
+    const checkpointText = await responseText(checkpointResponse)
     const verifiedCheckpoint = verifyCheckpoint(checkpointText, [logKey])
     const checkpoint = verifiedCheckpoint.checkpoint
     if (checkpoint.origin !== EXPECTED_ORIGIN) throw new Error('Public checkpoint origin does not match.')
@@ -103,34 +144,18 @@ async function verifyPublicLog(
     )
     const bundlePath = entryBundlePath(bundleIndex, bundleWidth < 256 ? bundleWidth : undefined)
     const bundleResponse = await fetchPublicResource(bundlePath, fetcher)
-    const bundle = parseEntryBundle(
-      new Uint8Array(await bundleResponse.arrayBuffer()),
-      bundleWidth,
-    )
+    const bundle = parseEntryBundle(await responseBytes(bundleResponse), bundleWidth)
     const entry = bundle[Number(index % 256n)]
     if (!entry || encodeHex(entry) !== encodeHex(decodeBase64(receipt.entry))) {
       throw new Error('Public entry bundle does not match the receipt.')
     }
 
-    const tileCache = new Map<string, Promise<Uint8Array>>()
-    const tileReader = {
-      readTiles(paths: readonly string[]) {
-        return Promise.all(paths.map((path) => {
-          const cached = tileCache.get(path)
-          if (cached) return cached
-          const pending = fetchPublicResource(path, fetcher).then(async (response) =>
-            new Uint8Array(await response.arrayBuffer()),
-          )
-          tileCache.set(path, pending)
-          return pending
-        }))
-      },
-    }
-    const root = await rootFromTiles(checkpoint.size, tileReader)
+    const appTiles = tileReader(PUBLIC_LOG_BASE, fetcher)
+    const root = await rootFromTiles(checkpoint.size, appTiles)
     if (encodeHex(root) !== encodeHex(checkpoint.root)) {
       throw new Error('Public tiles do not match the signed checkpoint.')
     }
-    const proof = await inclusionProofFromTiles(index, checkpoint.size, tileReader)
+    const proof = await inclusionProofFromTiles(index, checkpoint.size, appTiles)
     const currentReceipt = {
       ...receipt,
       origin: EXPECTED_ORIGIN,
@@ -154,6 +179,158 @@ async function verifyPublicLog(
       'Public log',
       'fail',
       error instanceof Error ? error.message : 'Public log verification failed.',
+    )
+  }
+}
+
+async function verifyRootLogWitnesses(
+  receipt: Receipt,
+  receiptEntry: ReturnType<typeof decodeEntry> | null,
+  logKey: string,
+  rootLogKey: string,
+  witnessKeys: readonly string[],
+  fetcher: typeof fetch,
+): Promise<VerificationStep> {
+  const id = 'cosignatures'
+  const label = 'Witnessed in the root log'
+  if (!logKey || !rootLogKey) {
+    return step(id, label, 'pending', 'Verification keys not configured.')
+  }
+  if (witnessKeys.length !== 3) {
+    return step(id, label, 'pending', 'Configure all 3 pinned witness keys.')
+  }
+
+  try {
+    const rootResponse = await fetchPublicResource('checkpoint', fetcher, ROOT_LOG_BASE)
+    const rootText = await responseText(rootResponse)
+    const verifiedRoot = verifyCheckpoint(rootText, [rootLogKey], witnessKeys)
+    const rootCheckpoint = verifiedRoot.checkpoint
+    if (rootCheckpoint.origin !== ROOT_LOG_ORIGIN) {
+      throw new Error('Root checkpoint origin does not match.')
+    }
+    const cosignerCount = verifiedRoot.cosigners.length
+    if (cosignerCount < 2) {
+      return step(
+        id,
+        label,
+        'pending',
+        `Root checkpoint has ${cosignerCount} of 3 witnesses; 2 required.`,
+      )
+    }
+    if (!receiptEntry) throw new Error('Receipt entry is invalid.')
+
+    const verifiedReceipt = verifyCheckpoint(receipt.checkpoint, [logKey])
+    if (verifiedReceipt.checkpoint.origin !== EXPECTED_ORIGIN) {
+      throw new Error('Receipt checkpoint origin does not match.')
+    }
+    const receiptCheckpoint = verifiedReceipt.checkpoint
+    const receiptBody = verifiedReceipt.note.body
+    const candidates = new Map<string, {
+      body: string
+      checkpoint: typeof receiptCheckpoint
+      source: 'receipt' | 'current'
+    }>()
+    candidates.set(
+      await sha256Hex(new TextEncoder().encode(receiptBody)),
+      { body: receiptBody, checkpoint: receiptCheckpoint, source: 'receipt' },
+    )
+
+    try {
+      const currentResponse = await fetchPublicResource('checkpoint', fetcher)
+      const currentText = await responseText(currentResponse)
+      const current = verifyCheckpoint(currentText, [logKey])
+      if (
+        current.checkpoint.origin === EXPECTED_ORIGIN &&
+        current.checkpoint.size >= receiptCheckpoint.size &&
+        current.note.body !== receiptBody
+      ) {
+        candidates.set(
+          await sha256Hex(new TextEncoder().encode(current.note.body)),
+          { body: current.note.body, checkpoint: current.checkpoint, source: 'current' },
+        )
+      }
+    } catch (error) {
+      if (error instanceof PublicLogUnavailable) throw error
+    }
+
+    const cutoff = receiptEntry.t - 300
+    const bundleCount = (rootCheckpoint.size + 255n) / 256n
+    const rootTiles = tileReader(ROOT_LOG_BASE, fetcher)
+    const appTiles = tileReader(PUBLIC_LOG_BASE, fetcher)
+    for (let offset = 0; offset < 8 && BigInt(offset) < bundleCount; offset += 1) {
+      const bundleIndex = bundleCount - 1n - BigInt(offset)
+      const bundleStart = bundleIndex * 256n
+      const bundleWidth = Number(
+        rootCheckpoint.size - bundleStart < 256n ? rootCheckpoint.size - bundleStart : 256n,
+      )
+      const bundleResponse = await fetchPublicResource(
+        entryBundlePath(bundleIndex, bundleWidth < 256 ? bundleWidth : undefined),
+        fetcher,
+        ROOT_LOG_BASE,
+      )
+      const rawEntries = parseEntryBundle(await responseBytes(bundleResponse), bundleWidth)
+      const entries = rawEntries.map(decodeEntry)
+      if (entries.every((entry) => entry.t < cutoff)) break
+
+      for (let offsetInBundle = rawEntries.length - 1; offsetInBundle >= 0; offsetInBundle -= 1) {
+        const entry = entries[offsetInBundle]
+        const raw = rawEntries[offsetInBundle]
+        const candidate = entry && candidates.get(entry.c)
+        if (!entry || !raw || entry.kind !== 'root.checkpoint' || !candidate) continue
+
+        const index = bundleStart + BigInt(offsetInBundle)
+        const inclusionProof = await inclusionProofFromTiles(index, rootCheckpoint.size, rootTiles)
+        if (!verifyInclusion(
+          hashTileEntry(raw),
+          index,
+          rootCheckpoint.size,
+          inclusionProof,
+          rootCheckpoint.root,
+        )) {
+          throw new Error('Root-log inclusion proof does not match the signed checkpoint.')
+        }
+
+        if (candidate.source === 'current' && candidate.body !== receiptBody) {
+          const consistencyProof = await consistencyProofFromTiles(
+            receiptCheckpoint.size,
+            candidate.checkpoint.size,
+            appTiles,
+          )
+          if (!verifyConsistency(
+            receiptCheckpoint.size,
+            candidate.checkpoint.size,
+            receiptCheckpoint.root,
+            candidate.checkpoint.root,
+            consistencyProof,
+          )) {
+            throw new Error('Receipt checkpoint is not consistent with the current app checkpoint.')
+          }
+        }
+
+        return step(
+          id,
+          label,
+          'pass',
+          `Checkpoint included in the root log, cosigned by ${cosignerCount} of 3 witnesses.`,
+        )
+      }
+    }
+
+    return step(
+      id,
+      label,
+      'pending',
+      'Waiting for the next root-log checkpoint (about a minute).',
+    )
+  } catch (error) {
+    if (error instanceof PublicLogUnavailable) {
+      return step(id, label, 'pending', 'The public log is temporarily unavailable.')
+    }
+    return step(
+      id,
+      label,
+      'fail',
+      error instanceof Error ? error.message : 'Root-log witness verification failed.',
     )
   }
 }
@@ -246,6 +423,7 @@ async function verifyTransferDetails(
 export async function verifyChainProof(
   proof: ChainProofData,
   logKey: string,
+  rootLogKey: string,
   witnessKeys: readonly string[],
   context: ChainProofContext,
   fetcher: typeof fetch = fetch,
@@ -288,7 +466,6 @@ export async function verifyChainProof(
   if (!logKey) {
     steps.push(step('signature', 'Log signature', 'pending', 'Verification keys not configured.'))
     steps.push(step('inclusion', 'Log inclusion', 'pending', 'Waiting for the pinned log key.'))
-    steps.push(step('cosignatures', 'Witness cosignatures', 'pending', 'Verification keys not configured.'))
   } else {
     let signatureValid = false
     try {
@@ -311,22 +488,16 @@ export async function verifyChainProof(
         inclusion.ok ? 'Receipt inclusion proof is valid.' : inclusion.reason))
     }
 
-    if (!signatureValid || witnessKeys.length !== 3) {
-      steps.push(step('cosignatures', 'Witness cosignatures', 'pending',
-        !signatureValid ? 'Not evaluated without a valid signature.' : 'Configure all 3 pinned witness keys.'))
-    } else {
-      try {
-        const checkpoint = verifyCheckpoint(proof.receipt.checkpoint, [logKey], witnessKeys)
-        const enough = checkpoint.cosigners.length >= 2
-        steps.push(step('cosignatures', 'Witness cosignatures', enough ? 'pass' : 'pending',
-          enough ? 'At least 2 of 3 pinned witnesses verified.' : `${checkpoint.cosigners.length} of 3 pinned witnesses verified; 2 required.`))
-      } catch (error) {
-        steps.push(step('cosignatures', 'Witness cosignatures', 'fail',
-          error instanceof Error ? error.message : 'Witness verification failed.'))
-      }
-    }
   }
 
+  steps.push(await verifyRootLogWitnesses(
+    proof.receipt,
+    entry,
+    logKey,
+    rootLogKey,
+    witnessKeys,
+    fetcher,
+  ))
   steps.push(await verifyPublicLog(proof.receipt, logKey, fetcher))
 
   const status: VerificationStatus = steps.some((item) => item.status === 'fail')
