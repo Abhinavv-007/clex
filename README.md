@@ -150,23 +150,20 @@ record commits to the ledger index, previous and record hashes, and the exact
 ledger data string; filenames and file contents are not included. Open an
 anchored transfer in the Chain Explorer and choose **Verify anchored receipt**
 to check its transfer details (session, sender, route, and file metadata),
-record hash, commitment, origin, signed checkpoint, inclusion proof, and
-trusted witness cosignatures in the browser. The displayed file list is sourced
-from the metadata bound into the anchored record. Legacy records without an
-anchor remain labelled **Legacy, not anchored**.
+record hash, commitment, origin, signed checkpoint, and inclusion proof. The
+receipt checkpoint is matched to a `root.checkpoint` entry in the witnessed
+root log; newer app checkpoints are also checked for consistency with the
+receipt checkpoint. The displayed file list is sourced from the metadata bound
+into the anchored record. Legacy records without an anchor remain labelled
+**Legacy, not anchored**.
 
 The Chain Worker uses the public Proof Core origin
 `proof.abhnv.in/app/clex-chain` and a `PROOF` service binding in both default
 and production Wrangler environments. Apply Chain's D1 migrations before
 deploying the updated Worker.
 
-The web build accepts the pinned verifier configuration through
-`VITE_PROOF_LOG_KEY` and `VITE_PROOF_WITNESS_KEYS` (a comma-separated list of
-three witness keys). A missing log key leaves its signature and dependent
-checks pending; an incomplete witness-key set leaves cosignatures pending.
-Missing keys are never treated as a pass.
-Configure both values as GitHub Actions repository Variables for Pages
-deployments; they are public verification keys, not Secrets.
+The app-log key, root-log key, and three witness keys are pinned in
+`frontend-core`. Missing keys never count as a pass.
 
 Admin Audit delivery is configured independently in each of the API, Vault,
 and Chain Workers with the secrets `AUDIT_API_BASE`, `AUDIT_LOG_ID`, and

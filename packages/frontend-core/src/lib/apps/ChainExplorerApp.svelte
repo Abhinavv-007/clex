@@ -5,7 +5,7 @@
   import { formatBytes } from '$utils/format'
   import type { ChainFile, ExplorerSession, ChainStats, SessionDetail } from '$chain/client'
   import { filesForExplorer, verifyChainProof, type ChainVerification } from '$chain/proofVerifier'
-  import { CLEX_CHAIN_LOG_KEY, CLEX_CHAIN_WITNESS_KEYS } from '$chain/publicProofKeys'
+  import { CLEX_CHAIN_LOG_KEY, CLEX_ROOT_LOG_KEY, CLEX_CHAIN_WITNESS_KEYS } from '$chain/publicProofKeys'
 
   export let chainApiUrl = 'http://localhost:8789'
 
@@ -107,7 +107,7 @@
       }
       const proof = await client.getProof(sessionId)
       if (!proof) throw new Error('Proof receipt is not available.')
-      const result = await verifyChainProof(proof, CLEX_CHAIN_LOG_KEY, CLEX_CHAIN_WITNESS_KEYS, {
+      const result = await verifyChainProof(proof, CLEX_CHAIN_LOG_KEY, CLEX_ROOT_LOG_KEY, CLEX_CHAIN_WITNESS_KEYS, {
         sessionId,
         senderChainId: displayed.sender_chain_id,
         route: displayed.route,
