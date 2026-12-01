@@ -154,6 +154,15 @@ jobs:
         if: steps.creds.outputs.ready == 'true'
         run: pnpm --filter ./apps/vault-worker typecheck || true
 
+      - name: Apply vault D1 migrations
+        if: steps.creds.outputs.ready == 'true'
+        working-directory: apps/vault-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CI: true
+        run: pnpm exec wrangler d1 migrations apply clex-vault --remote --env production
+
       - name: Deploy vault-worker
         if: steps.creds.outputs.ready == 'true'
         working-directory: apps/vault-worker
