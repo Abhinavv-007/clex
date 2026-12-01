@@ -13,6 +13,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      'cloudflare:workers': resolve(rootDir, 'vitest-cloudflare-workers.ts'),
       $components: r('src/lib/components'),
       $stores: r('src/lib/stores'),
       $tools: r('src/lib/tools'),

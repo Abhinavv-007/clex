@@ -4,7 +4,7 @@ import { decodeEntry, jcs, type Receipt } from '@driped/proof'
 import { describe, expect, it, vi } from 'vitest'
 
 import { anchorRow, isProofConfigured, retryPendingAnchors, transferEntry, type AnchorRow } from './proofAnchor'
-import worker from './index'
+import worker, { ChainEntrypoint } from './index'
 import type { Env } from './types'
 
 const fixture: AnchorRow = {
@@ -88,6 +88,22 @@ describe('Proof Core anchoring', () => {
     expect(append).toHaveBeenCalledTimes(2)
     expect(db.runs[0][0]).toContain('anchor_attempts = anchor_attempts + 1')
     expect(db.runs[1][0]).toContain('proof_index = ?')
+  })
+
+  it('runs pending anchor retries through the Chain service entrypoint', async () => {
+    const db = d1(null, [fixture])
+    const append = vi.fn(async (_origin: string, _entries: Uint8Array[]) => [receipt()])
+    const workerEnv = env({
+      DB: db as unknown as D1Database,
+      PROOF: { append },
+      PROOF_ORIGIN: 'proof.abhnv.in/app/clex-chain',
+    })
+    const entrypoint = new ChainEntrypoint({} as never, workerEnv)
+
+    await entrypoint.runScheduled()
+
+    expect(append).toHaveBeenCalledOnce()
+    expect(db.runs[0][0]).toContain('proof_index = ?')
   })
 
   it('stops retrying a row after ten attempts', async () => {

@@ -6,7 +6,7 @@ workers_dev = true
 
 # Audit delivery secrets: AUDIT_API_BASE, AUDIT_LOG_ID, AUDIT_API_KEY.
 [triggers]
-crons = ["*/5 * * * *"]
+crons = []
 
 [durable_objects]
 bindings = [
@@ -42,7 +42,7 @@ PROOF_ORIGIN = "proof.abhnv.in/app/clex-chain"
 name = "clex-chain-prod"
 
 [env.production.triggers]
-crons = ["*/5 * * * *"]
+crons = []
 
 [env.production.durable_objects]
 bindings = [
