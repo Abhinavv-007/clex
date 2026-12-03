@@ -37,8 +37,8 @@ export function initStorageNotice() {
   notice.setAttribute('aria-label', 'Browser storage notice');
   notice.innerHTML = `
     <p class="storage-notice__text">
-      Clex keeps a few things in your browser so the workspace and Vault work —
-      <strong>no cookies, no analytics, no trackers</strong>.
+      Clex keeps a few things in your browser so the workspace and Vault work.
+      <strong>No cookies, no analytics, no trackers</strong>.
     </p>
     <div class="storage-notice__actions">
       <a class="storage-notice__link" href="/cookies">What's stored</a>

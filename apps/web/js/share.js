@@ -56,7 +56,7 @@ export async function initShare() {
         setTimeout(() => { if (label) label.textContent = 'Download again'; }, 2400);
       });
     }
-    document.title = `${filename} — shared with Clex`;
+    document.title = `${filename} · shared with Clex`;
     set('ready');
   } catch (err) {
     text('[data-share-error]', err instanceof Error ? err.message : 'Something went wrong.');

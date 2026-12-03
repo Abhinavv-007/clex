@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <!-- @head -->
-  <title>Cookies and browser storage — Clex</title>
+  <title>Cookies and browser storage · Clex</title>
   <meta name="description" content="Exactly what Clex stores in your browser, why, how long it lasts, and how to clear it. Clex sets no cookies and runs no analytics or advertising trackers.">
   <link rel="stylesheet" href="/css/pages/pages.css">
 </head>
@@ -49,7 +49,7 @@
           <span class="legal-section__num">01</span>
           <h2>The short version</h2>
           <p>
-            Clex does not set cookies. It does use three browser storage mechanisms &mdash; <strong>localStorage</strong>, <strong>sessionStorage</strong> and <strong>IndexedDB</strong> &mdash; because the product is a browser application: your vault, your encryption keys and your in-progress transfers have to live somewhere, and we would rather that were your device than our server.
+            Clex does not set cookies. It does use three browser storage mechanisms: <strong>localStorage</strong>, <strong>sessionStorage</strong> and <strong>IndexedDB</strong>, because the product is a browser application: your vault, your encryption keys and your in-progress transfers have to live somewhere, and we would rather that were your device than our server.
           </p>
           <p>
             Everything in the table below is <strong>strictly necessary</strong> for a feature you chose to use. Under the ePrivacy Directive and UK PECR, strictly necessary storage does not require prior consent, which is why you are not asked to click through a consent wall to read this page. We show a one-time notice instead, so the disclosure is still made.
@@ -62,25 +62,25 @@
 
           <h3 class="legal-subsection__title">Always present</h3>
           <ul>
-            <li><strong><code>clex-theme-v3</code></strong> &mdash; localStorage. Whether you chose light or dark. Kept until you clear site data. Without it the site re-guesses your theme on every page load and flashes.</li>
-            <li><strong><code>clex-storage-notice-v1</code></strong> &mdash; localStorage. Records that you have seen the storage notice, so it is not shown again. Kept until you clear site data.</li>
+            <li><strong><code>clex-theme-v3</code></strong>: localStorage. Whether you chose light or dark. Kept until you clear site data. Without it the site re-guesses your theme on every page load and flashes.</li>
+            <li><strong><code>clex-storage-notice-v1</code></strong>: localStorage. Records that you have seen the storage notice, so it is not shown again. Kept until you clear site data.</li>
           </ul>
 
           <h3 class="legal-subsection__title">Only if you open the Vault</h3>
           <ul>
-            <li><strong><code>vault-data-v1</code></strong> &mdash; IndexedDB. Your notes and folders, encrypted before they are written. Kept until you delete them or clear site data.</li>
-            <li><strong><code>vault-crypto-v1</code></strong> &mdash; IndexedDB. The encryption keys for the above, generated on your device. <strong>Never transmitted to Clex.</strong> Kept until you clear site data &mdash; clearing it without a backup makes existing notes unrecoverable, by design.</li>
-            <li><strong><code>clex_vault_share_resume</code></strong> &mdash; localStorage. Lets an interrupted vault share pick up where it left off. Cleared when the share finishes.</li>
+            <li><strong><code>vault-data-v1</code></strong>: IndexedDB. Your notes and folders, encrypted before they are written. Kept until you delete them or clear site data.</li>
+            <li><strong><code>vault-crypto-v1</code></strong>: IndexedDB. The encryption keys for the above, generated on your device. <strong>Never transmitted to Clex.</strong> Kept until you clear site data. Clearing it without a backup makes existing notes unrecoverable, by design.</li>
+            <li><strong><code>clex_vault_share_resume</code></strong>: localStorage. Lets an interrupted vault share pick up where it left off. Cleared when the share finishes.</li>
           </ul>
 
 <h3 class="legal-subsection__title">Only if you create an API key</h3>
           <ul>
-            <li><strong><code>clex_dev_apikey_session</code></strong> &mdash; sessionStorage. Holds the one-time plaintext of a key you just created so a page reload does not lose the only copy. Deliberately <em>not</em> localStorage: it must not outlive the tab. Gone when the tab closes.</li>
+            <li><strong><code>clex_dev_apikey_session</code></strong>: sessionStorage. Holds the one-time plaintext of a key you just created so a page reload does not lose the only copy. Deliberately <em>not</em> localStorage: it must not outlive the tab. Gone when the tab closes.</li>
           </ul>
 
           <h3 class="legal-subsection__title">Only on the admin console</h3>
           <ul>
-            <li><strong><code>clex_admin_session_id</code></strong> &mdash; sessionStorage. Identifies an authenticated admin session. Gone when the tab closes.</li>
+            <li><strong><code>clex_admin_session_id</code></strong>: sessionStorage. Identifies an authenticated admin session. Gone when the tab closes.</li>
           </ul>
         </section>
 <section class="legal-section" data-reveal>
@@ -102,10 +102,10 @@
             These are the only external services a Clex page contacts. None of them set a cookie through Clex, but a request necessarily discloses your IP address and user agent to the service handling it.
           </p>
           <ul>
-            <li><strong>Google Fonts</strong> (<code>fonts.googleapis.com</code>, <code>fonts.gstatic.com</code>) &mdash; serves the typefaces. Receives your IP address when fonts are fetched. No cookie is set.</li>
-            <li><strong>Firebase Authentication</strong> (Google) &mdash; only if you sign in. Handles the sign-in itself and issues the identity token Clex verifies.</li>
-            <li><strong>Cloudflare storage</strong> &mdash; holds files uploaded through the programmatic API until they expire, and Vault's encrypted backup snapshot (ciphertext only, the key never leaves your device). Not used for direct P2P or local-network transfers.</li>
-            <li><strong>Cloudflare</strong> &mdash; serves the site and runs the API workers.</li>
+            <li><strong>Google Fonts</strong> (<code>fonts.googleapis.com</code>, <code>fonts.gstatic.com</code>): serves the typefaces. Receives your IP address when fonts are fetched. No cookie is set.</li>
+            <li><strong>Firebase Authentication</strong> (Google): only if you sign in. Handles the sign-in itself and issues the identity token Clex verifies.</li>
+            <li><strong>Cloudflare storage</strong>: holds files uploaded through the programmatic API until they expire, and Vault's encrypted backup snapshot (ciphertext only, the key never leaves your device). Not used for direct P2P or local-network transfers.</li>
+            <li><strong>Cloudflare</strong>: serves the site and runs the API workers.</li>
           </ul>
         </section>
 <section class="legal-section" data-reveal>
@@ -115,7 +115,7 @@
             Everything above is under your control and none of it needs our involvement to remove.
           </p>
           <ul>
-            <li><strong>All of it:</strong> clear site data for clex.in in your browser settings &mdash; in Chrome and Edge under Settings &rarr; Privacy &rarr; Third-party cookies &rarr; See all site data; in Firefox under Settings &rarr; Privacy &amp; Security &rarr; Cookies and Site Data; in Safari under Settings &rarr; Privacy &rarr; Manage Website Data.</li>
+            <li><strong>All of it:</strong> clear site data for clex.in in your browser settings: in Chrome and Edge under Settings &rarr; Privacy &rarr; Third-party cookies &rarr; See all site data; in Firefox under Settings &rarr; Privacy &amp; Security &rarr; Cookies and Site Data; in Safari under Settings &rarr; Privacy &rarr; Manage Website Data.</li>
             <li><strong>Session items only:</strong> close the tab.</li>
             <li><strong>Vault notes:</strong> delete them in the Vault, or clear site data to remove the encrypted store and its keys together.</li>
           </ul>
@@ -127,7 +127,7 @@
           <span class="legal-section__num">06</span>
           <h2>Changes and contact</h2>
           <p>
-            If Clex ever adds storage that is not strictly necessary &mdash; analytics being the obvious candidate &mdash; this page will say so before it ships, and it will be opt-in rather than assumed. Questions about anything here: <a class="link" href="mailto:abhnv@abhnv.in">abhnv@abhnv.in</a>.
+            If Clex ever adds storage that is not strictly necessary (analytics being the obvious candidate), this page will say so before it ships, and it will be opt-in rather than assumed. Questions about anything here: <a class="link" href="mailto:abhnv@abhnv.in">abhnv@abhnv.in</a>.
           </p>
           <p>
             See also the <a class="link" href="/privacy">Privacy Policy</a> and the <a class="link" href="/terms">Terms of Service</a>.

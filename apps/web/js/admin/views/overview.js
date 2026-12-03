@@ -106,7 +106,7 @@ function attention({ v, c, vault, chain, apiSum, health }) {
   /** @type {{ tone: 'warn'|'danger'|'ok', title: string, text: string, href?: string }[]} */
   const out = [];
   for (const p of health) {
-    if (!p.ok) out.push({ tone: 'danger', title: `${p.name} is not answering`, text: `${p.host} — ${p.status ? `HTTP ${p.status}` : 'no response'}`, href: '#system' });
+  if (!p.ok) out.push({ tone: 'danger', title: `${p.name} is not answering`, text: `${p.host}: ${p.status ? `HTTP ${p.status}` : 'no response'}`, href: '#system' });
   }
   if (!vault.ok) out.push({ tone: 'danger', title: 'Vault admin data is unavailable', text: vault.error?.message ?? '', href: '#system' });
   if (!chain.ok) out.push({ tone: 'warn', title: 'Chain admin data is unavailable', text: chain.error?.message ?? 'Deploy the chain worker with the ADMIN_SESSIONS binding.', href: '#system' });

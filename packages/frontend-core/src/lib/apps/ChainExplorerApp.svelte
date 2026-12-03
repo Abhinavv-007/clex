@@ -133,12 +133,6 @@
     return chainId === myChainId
   }
 
-  function routeIcon(route: string) {
-    if (route === 'webrtc') return '⚡'
-    if (route === 'local')  return '🏠'
-    return '→'
-  }
-
   function statusColor(status: string) {
     switch (status) {
       case 'completed':   return 'var(--status-completed)'
@@ -273,7 +267,7 @@
               </td>
 
               <td class="cex-cell">
-                <span class="cex-route">{routeIcon(s.route)} {s.route}</span>
+                <span class="cex-route">{s.route}</span>
               </td>
 
               <td class="cex-cell">

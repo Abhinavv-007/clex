@@ -55,7 +55,7 @@ async function renderChain(holder, ctx) {
           h('span.adm-tile__hint', null, `${num(summary.counts?.chain_ids)} chain ids`))) : null,
       panel({
         title: `${num(total)} sessions`,
-        sub: 'No file names are ever stored on the ledger — only type, size and an optional content hash.',
+        sub: 'No file names are ever stored on the ledger. Only type, size and an optional content hash.',
         flush: true,
         body: table({
           rows: list.transfers ?? [],
