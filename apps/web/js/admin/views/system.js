@@ -76,7 +76,7 @@ export async function render(body, ctx) {
   const routes = a?.metrics?.per_route ?? [];
   const metricsPanel = panel({
     title: 'API traffic by route',
-    sub: 'Counted in the current isolate\'s memory only — Cloudflare runs many isolates and restarts them, so read this as a recent sample, not a total.',
+    sub: 'Counted in the current isolate\'s memory only. Cloudflare runs many isolates and restarts them, so read this as a recent sample, not a total.',
     flush: true,
     body: a ? table({
       rows: routes,

@@ -43,7 +43,7 @@ function messageFor(body, status) {
     return MESSAGES[code];
   }
   if (code) return code.replace(/_/g, ' ');
-  if (status === 404) return 'Not found — the worker may not be deployed with this route yet.';
+  if (status === 404) return 'Not found. The worker may not be deployed with this route yet.';
   if (status >= 500) return `The service answered ${status}.`;
   return `Request failed (${status}).`;
 }
