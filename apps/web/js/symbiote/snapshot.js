@@ -145,6 +145,35 @@ async function styles() {
 
 /* ---- Markup ---- */
 
+// Chromium drops a CSS picture whose data URL is longer than about 2 MB, and
+// says nothing. A halftone on a sharp screen is well past that as a PNG.
+const LONGEST = 1.5e6;
+
+function opaque(c) {
+  const t = document.createElement('canvas');
+  t.width = t.height = 48;
+  const x = t.getContext('2d', { willReadFrequently: true });
+  x.drawImage(c, 0, 0, 48, 48);
+  const d = x.getImageData(0, 0, 48, 48).data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 255) return false;
+  return true;
+}
+
+function encode(c) {
+  if (c.width * c.height > 4e5 && opaque(c)) {
+    const jpeg = c.toDataURL('image/jpeg', 0.92);
+    if (jpeg.length < LONGEST) return jpeg;
+  }
+  const png = c.toDataURL('image/png');
+  if (png.length < LONGEST || c.width < 64) return png;
+  // Still too long: a little softer is better than not there.
+  const less = document.createElement('canvas');
+  less.width = Math.round(c.width * 0.7);
+  less.height = Math.max(1, Math.round(c.height * 0.7));
+  less.getContext('2d').drawImage(c, 0, 0, less.width, less.height);
+  return encode(less);
+}
+
 // The still a picture element is showing, no larger than it is on screen.
 function still(el, w, h, dpr) {
   const nw = el.naturalWidth || el.videoWidth || el.width, nh = el.naturalHeight || el.videoHeight || el.height;
@@ -155,7 +184,7 @@ function still(el, w, h, dpr) {
   c.height = Math.max(1, Math.round(nh * k));
   try {
     c.getContext('2d').drawImage(el, 0, 0, c.width, c.height);
-    return el.tagName === 'VIDEO' ? c.toDataURL('image/jpeg', 0.86) : c.toDataURL('image/png');
+    return el.tagName === 'VIDEO' ? c.toDataURL('image/jpeg', 0.86) : encode(c);
   } catch { return ''; }
 }
 
@@ -200,7 +229,7 @@ function clonePage(ignore, dpr) {
   function copy(el) {
     if (el.nodeType === 3) return document.createTextNode(el.nodeValue.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ''));
     if (el.nodeType !== 1 || DROP.has(el.tagName) || (ignore && el.matches(ignore))) return null;
-    const c = el.tagName === 'VIDEO' ? document.createElement('img') : el.cloneNode(false);
+    const c = el.tagName === 'VIDEO' || el.tagName === 'CANVAS' ? document.createElement('img') : el.cloneNode(false);
     if (el.namespaceURI === SVGNS) {
       const props = moved.get(el);
       if (props) { const cs = getComputedStyle(el); for (const p of props) c.style[p] = cs[p]; }
@@ -216,16 +245,15 @@ function clonePage(ignore, dpr) {
         const data = seen(r) && r.width > 0 && cs.visibility !== 'hidden' ? still(el, r.width, r.height, dpr) : '';
         c.style.width = cs.width;
         c.style.height = cs.height;
-        if (tag === 'CANVAS') { if (data) c.style.background = `url("${data}") center / 100% 100% no-repeat`; }
-        else {
-          // A player inside an image draws its controls, so a still stands in.
-          if (tag === 'VIDEO') {
-            c.className = el.className;
-            for (const p of ['display', 'position', 'top', 'right', 'bottom', 'left', 'zIndex', 'objectFit', 'objectPosition', 'opacity', 'transform', 'transformOrigin', 'filter', 'clipPath', 'borderRadius', 'visibility', 'mixBlendMode']) c.style[p] = cs[p];
-          }
-          c.removeAttribute('srcset'); c.removeAttribute('sizes'); c.removeAttribute('loading');
-          c.setAttribute('src', data || BLANK);
+        // A player inside an image draws its controls, so a still stands in.
+        // For a canvas too: the picture waits for an img, but may be drawn
+        // before a CSS background has arrived.
+        if (tag !== 'IMG') {
+          c.className = el.className;
+          for (const p of ['display', 'position', 'top', 'right', 'bottom', 'left', 'zIndex', 'objectFit', 'objectPosition', 'opacity', 'transform', 'translate', 'rotate', 'scale', 'transformOrigin', 'margin', 'maxWidth', 'maxHeight', 'background', 'maskImage', 'filter', 'clipPath', 'borderRadius', 'visibility', 'mixBlendMode']) c.style[p] = cs[p];
         }
+        c.removeAttribute('srcset'); c.removeAttribute('sizes'); c.removeAttribute('loading');
+        c.setAttribute('src', data || BLANK);
       } else if (tag === 'IMG') { c.removeAttribute('srcset'); c.setAttribute('src', BLANK); }
     } else if (tag === 'INPUT') {
       if (el.type === 'checkbox' || el.type === 'radio') { if (el.checked) c.setAttribute('checked', ''); else c.removeAttribute('checked'); }
