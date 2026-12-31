@@ -203,6 +203,16 @@ html.theme-switching .nav {
   opacity: 0;
 }
 
+/* Something is about to come out of it (js/symbiote/). */
+.is-charging .theme-toggle__icon {
+  animation: toggle-charge 0.22s var(--ease-out) both;
+}
+
+@keyframes toggle-charge {
+  35% { transform: scale(0.6); }
+  100% { transform: scale(1.55); }
+}
+
 .nav__burger {
   display: none;
   position: relative;

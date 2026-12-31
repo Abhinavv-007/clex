@@ -46,6 +46,14 @@ html.theme-switching::view-transition-new(root) {
   mix-blend-mode: normal;
 }
 
+/* Under the symbiote (js/symbiote/) every colour changes in the same frame. */
+html.theme-turning,
+html.theme-turning *,
+html.theme-turning *::before,
+html.theme-turning *::after {
+  transition: none !important;
+}
+
 body {
   min-height: 100vh;
   min-height: 100dvh;

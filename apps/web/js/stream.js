@@ -118,7 +118,7 @@ export function initStream() {
   const canvas = document.querySelector('canvas[data-stream]');
   if (!(canvas instanceof HTMLCanvasElement)) return false;
 
-  const gl = canvas.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: false, powerPreference: 'low-power' });
+  const gl = canvas.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true, powerPreference: 'low-power' });
   if (!gl) return false;
 
   const program = link(gl, VERT, FRAG);
